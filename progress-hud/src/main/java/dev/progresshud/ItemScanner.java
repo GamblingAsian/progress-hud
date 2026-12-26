@@ -100,26 +100,41 @@ public final class ItemScanner {
      */
     private static Component readableTitle(Component title) {
         MutableComponent result = Component.empty();
-        // toFlatList() splits the title into pieces that each carry their resolved style.
-        for (Component part : title.toFlatList()) {
-            String segment = part.getString();
-            StringBuilder kept = new StringBuilder();
-            for (int i = 0; i < segment.length(); i++) {
-                char c = segment.charAt(i);
-                if (c == '\u00a7' && i + 1 < segment.length()) {
-                    kept.append(c).append(segment.charAt(++i));
-                } else if ((c >= ' ' && c <= '~') || c == '\u2019' || (Character.isLetter(c) && c < 0x2C00)) {
-                    kept.append(c);
-                }
-            }
-            if (!kept.isEmpty()) {
-                TextColor color = part.getStyle().getColor();
-                Style plainStyle = Style.EMPTY.withBold(true);
-                result.append(Component.literal(kept.toString())
-                        .setStyle(color == null ? plainStyle : plainStyle.withColor(color)));
+        appendReadable(result, title, null);
+        return result;
+    }
+
+    /** Walks a text and its children; a child without a color takes its parent's. */
+    private static void appendReadable(MutableComponent result, Component node, TextColor inherited) {
+        TextColor own = node.getStyle().getColor();
+        TextColor color = own != null ? own : inherited;
+
+        // getString() is this node's own text followed by all of its children's.
+        String full = node.getString();
+        int childLength = 0;
+        for (Component child : node.getSiblings()) {
+            childLength += child.getString().length();
+        }
+        String segment = full.substring(0, full.length() - childLength);
+
+        StringBuilder kept = new StringBuilder();
+        for (int i = 0; i < segment.length(); i++) {
+            char c = segment.charAt(i);
+            if (c == '\u00a7' && i + 1 < segment.length()) {
+                kept.append(c).append(segment.charAt(++i));
+            } else if ((c >= ' ' && c <= '~') || c == '\u2019' || (Character.isLetter(c) && c < 0x2C00)) {
+                kept.append(c);
             }
         }
-        return result;
+        if (!kept.isEmpty()) {
+            Style plainStyle = Style.EMPTY.withBold(true);
+            result.append(Component.literal(kept.toString())
+                    .setStyle(color == null ? plainStyle : plainStyle.withColor(color)));
+        }
+
+        for (Component child : node.getSiblings()) {
+            appendReadable(result, child, color);
+        }
     }
 
     /** Swaps the small mine icons for large plain letters where the letters can be read. */
