@@ -1,0 +1,6 @@
+{
+  "key.category.progresshud.main": "Progress HUD",
+  "key.progresshud.toggle": "Toggle HUD",
+  "key.progresshud.edit": "Move / resize HUD",
+  "screen.progresshud.edit": "Drag to move, scroll to resize, Esc to save"
+}
