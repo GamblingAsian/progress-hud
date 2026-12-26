@@ -20,6 +20,7 @@ public class ProgressHudClient implements ClientModInitializer {
     private static List<ProgressCard> cards = List.of();
 
     private final ActiveTracker tracker = new ActiveTracker();
+    private final RateMeter meter = new RateMeter();
     private HudConfig config;
     private KeyMapping toggleKey;
     private KeyMapping editKey;
@@ -59,8 +60,9 @@ public class ProgressHudClient implements ClientModInitializer {
         if (client.player == null) {
             cards = List.of();
             tracker.reset();
+            meter.reset();
         } else if (++ticks % SCAN_INTERVAL_TICKS == 0) {
-            cards = ItemScanner.scan(client.player, tracker);
+            cards = ItemScanner.scan(client.player, tracker, meter);
         }
     }
 

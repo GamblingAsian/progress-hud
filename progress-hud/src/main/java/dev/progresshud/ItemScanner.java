@@ -14,6 +14,8 @@ import net.minecraft.world.item.component.ItemLore;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.OptionalLong;
 import java.util.Set;
 
 public final class ItemScanner {
@@ -28,7 +30,7 @@ public final class ItemScanner {
     private record Found(ActiveTracker.Entry entry, List<Component> lines) {
     }
 
-    public static List<ProgressCard> scan(Player player, ActiveTracker tracker) {
+    public static List<ProgressCard> scan(Player player, ActiveTracker tracker, RateMeter meter) {
         Inventory inventory = player.getInventory();
         List<Found> found = new ArrayList<>();
 
@@ -50,11 +52,31 @@ public final class ItemScanner {
 
         Set<Integer> active = tracker.update(found.stream().map(Found::entry).toList());
 
+        Component rate = mapRate(found, active, meter);
+
         // Contracts first, then maps; the sort is stable, so slot order is kept within each.
         return found.stream()
                 .sorted(Comparator.comparing((Found f) -> !f.entry().kind().equals(CONTRACT)))
-                .map(f -> card(f, active.contains(f.entry().slot())))
+                .map(f -> {
+                    boolean isActive = active.contains(f.entry().slot());
+                    return card(f, isActive, isActive && f.entry().kind().equals(MAP) ? rate : null);
+                })
                 .toList();
+    }
+
+    /** The Blocks/Min line for the active treasure map, or null if no map is active. */
+    private static Component mapRate(List<Found> found, Set<Integer> active, RateMeter meter) {
+        for (Found f : found) {
+            ActiveTracker.Entry entry = f.entry();
+            if (entry.kind().equals(MAP) && active.contains(entry.slot())) {
+                OptionalLong rate = meter.update(entry.signature(), entry.current(), System.nanoTime() / 1_000_000);
+                String value = rate.isPresent() ? String.format(Locale.US, "%,d", rate.getAsLong()) : "--";
+                return Component.literal("Blocks/Min: ").withStyle(ChatFormatting.GRAY)
+                        .append(Component.literal(value).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD));
+            }
+        }
+        meter.reset();
+        return null;
     }
 
     /** Returns null if the item has no progress block. */
@@ -146,7 +168,7 @@ public final class ItemScanner {
                 .append(Component.literal(letters).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD));
     }
 
-    private static ProgressCard card(Found found, boolean active) {
+    private static ProgressCard card(Found found, boolean active, Component rate) {
         List<Component> lines = new ArrayList<>(found.lines());
         if (active) {
             lines.set(0, Component.empty()
@@ -155,6 +177,9 @@ public final class ItemScanner {
                             .withColor(ChatFormatting.GREEN)
                             .withBold(true)
                             .withItalic(false))));
+        }
+        if (rate != null) {
+            lines.add(rate);
         }
         return new ProgressCard(List.copyOf(lines), found.entry().kind().equals(MAP));
     }
