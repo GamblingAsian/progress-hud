@@ -10,7 +10,6 @@ import net.minecraft.world.item.component.ItemLore;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 public final class ItemScanner {
     /** Slots 0-8 are the hotbar, 9-35 the main inventory. */
@@ -30,7 +29,7 @@ public final class ItemScanner {
             if (stack.isEmpty()) {
                 continue;
             }
-            String name = plain(stack.getHoverName()).toUpperCase(Locale.ROOT);
+            String name = ProgressLines.normalize(plain(stack.getHoverName()));
             if (contract == null && name.contains("MINING CONTRACT")) {
                 contract = extract(stack);
             } else if (map == null && name.contains("TREASURE MAP")) {
@@ -56,15 +55,19 @@ public final class ItemScanner {
         }
         // styledLines() applies the same default lore style the vanilla tooltip does.
         List<Component> lines = lore.styledLines();
-        int start = ProgressLines.find(lines.stream().map(ItemScanner::plain).toList());
+        List<String> text = lines.stream().map(ItemScanner::plain).toList();
+        int start = ProgressLines.find(text);
         if (start < 0) {
             return null;
         }
-        return new ProgressCard(List.of(
-                stack.getHoverName(),
-                lines.get(start),
-                lines.get(start + 1),
-                lines.get(start + 2)));
+        List<Component> card = new ArrayList<>(5);
+        card.add(stack.getHoverName());
+        card.addAll(lines.subList(start, start + 3));
+        int mines = ProgressLines.findMines(text);
+        if (mines >= 0) {
+            card.add(lines.get(mines));
+        }
+        return new ProgressCard(List.copyOf(card));
     }
 
     private static String plain(Component component) {

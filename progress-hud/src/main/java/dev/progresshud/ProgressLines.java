@@ -1,28 +1,57 @@
 package dev.progresshud;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /** Pure text logic with no Minecraft imports, so it can be tested on its own. */
 public final class ProgressLines {
-    private static final Pattern ASCII_WORD = Pattern.compile("[A-Za-z0-9]");
+    private static final Pattern ASCII_ALNUM = Pattern.compile("[A-Za-z0-9]");
     private static final Pattern DIGIT = Pattern.compile("[0-9]");
+    private static final Pattern WORD = Pattern.compile("[A-Z]{2,}");
+
+    /** Unicode "small capital" letters some servers use, in A-Z order (X has none). */
+    private static final String SMALL_CAPS = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ";
 
     private ProgressLines() {
     }
 
+    /** Upper-cases a line and turns small capitals into ordinary letters, for matching only. */
+    public static String normalize(String text) {
+        StringBuilder out = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            int index = SMALL_CAPS.indexOf(c);
+            out.append(index >= 0 ? (char) ('A' + index) : c);
+        }
+        return out.toString().toUpperCase(Locale.ROOT);
+    }
+
     /**
      * Returns the index of the "percentage" line of a percentage / bar / count block, or -1.
-     * The bar and count checks stop a reward line such as "+10% XP" from being picked up.
+     * The count line must be numbers only, so a reward line such as "+50% bonus"
+     * followed by a divider and then "BLOCKS 82%" is not picked up.
      * Input lines must already have legacy formatting codes removed.
      */
     public static int find(List<String> lines) {
         for (int i = 0; i + 2 < lines.size(); i++) {
-            String bar = lines.get(i + 1);
+            String count = normalize(lines.get(i + 2));
             if (lines.get(i).contains("%")
-                    && !bar.isBlank()
-                    && !ASCII_WORD.matcher(bar).find()
-                    && DIGIT.matcher(lines.get(i + 2)).find()) {
+                    // The bar may be glyphs or styled spaces, but never ordinary letters or digits.
+                    && !ASCII_ALNUM.matcher(normalize(lines.get(i + 1))).find()
+                    && DIGIT.matcher(count).find()
+                    && !count.contains("%")
+                    && !WORD.matcher(count).find()) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** Returns the index of the "MINES: ..." line, or -1. */
+    public static int findMines(List<String> lines) {
+        for (int i = 0; i < lines.size(); i++) {
+            if (normalize(lines.get(i)).strip().startsWith("MINES:")) {
                 return i;
             }
         }

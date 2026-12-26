@@ -12,7 +12,8 @@ public class HudEditScreen extends Screen {
             Component.literal("MINING CONTRACT"),
             Component.literal("BLOCKS 82%"),
             Component.literal("■■■■■■■■□□"),
-            Component.literal("2,804 3,400"))));
+            Component.literal("2,804 3,400"),
+            Component.literal("MINES: B C H"))));
 
     private final HudConfig config;
 
