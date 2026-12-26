@@ -9,62 +9,89 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
+import java.util.Set;
 
 public final class ItemScanner {
     /** Slots 0-8 are the hotbar, 9-35 the main inventory. */
     private static final int MAIN_SLOTS = 36;
+    private static final String CONTRACT = "MINING CONTRACT";
+    private static final String MAP = "TREASURE MAP";
 
     private ItemScanner() {
     }
 
-    public static List<ProgressCard> scan(Player player) {
+    private record Found(ActiveTracker.Entry entry, List<Component> lines) {
+    }
+
+    public static List<ProgressCard> scan(Player player, ActiveTracker tracker) {
         Inventory inventory = player.getInventory();
-        ProgressCard contract = null;
-        ProgressCard map = null;
+        List<Found> found = new ArrayList<>();
 
         // One extra pass (i == MAIN_SLOTS) covers the offhand.
-        for (int i = 0; i <= MAIN_SLOTS && (contract == null || map == null); i++) {
+        for (int i = 0; i <= MAIN_SLOTS; i++) {
             ItemStack stack = i < MAIN_SLOTS ? inventory.getItem(i) : player.getOffhandItem();
             if (stack.isEmpty()) {
                 continue;
             }
-            String name = plain(stack.getHoverName()).toUpperCase(Locale.ROOT);
-            if (contract == null && name.contains("MINING CONTRACT")) {
-                contract = extract(stack);
-            } else if (map == null && name.contains("TREASURE MAP")) {
-                map = extract(stack);
+            String name = ProgressLines.normalize(plain(stack.getHoverName()));
+            String kind = name.contains(CONTRACT) ? CONTRACT : name.contains(MAP) ? MAP : null;
+            if (kind != null) {
+                Found item = extract(i, kind, name, stack);
+                if (item != null) {
+                    found.add(item);
+                }
             }
         }
 
-        List<ProgressCard> cards = new ArrayList<>(2);
-        if (contract != null) {
-            cards.add(contract);
-        }
-        if (map != null) {
-            cards.add(map);
-        }
-        return List.copyOf(cards);
+        Set<Integer> active = tracker.update(found.stream().map(Found::entry).toList());
+
+        // Contracts first, then maps; the sort is stable, so slot order is kept within each.
+        return found.stream()
+                .sorted(Comparator.comparing((Found f) -> !f.entry().kind().equals(CONTRACT)))
+                .map(f -> card(f, active.contains(f.entry().slot())))
+                .toList();
     }
 
-    /** Returns null if the item has no progress block, so a later matching item can be used. */
-    private static ProgressCard extract(ItemStack stack) {
+    /** Returns null if the item has no progress block. */
+    private static Found extract(int slot, String kind, String name, ItemStack stack) {
         ItemLore lore = stack.get(DataComponents.LORE);
         if (lore == null) {
             return null;
         }
         // styledLines() applies the same default lore style the vanilla tooltip does.
         List<Component> lines = lore.styledLines();
-        int start = ProgressLines.find(lines.stream().map(ItemScanner::plain).toList());
+        List<String> text = lines.stream().map(ItemScanner::plain).toList();
+        int start = ProgressLines.find(text);
         if (start < 0) {
             return null;
         }
-        return new ProgressCard(List.of(
-                stack.getHoverName(),
-                lines.get(start),
-                lines.get(start + 1),
-                lines.get(start + 2)));
+        List<Component> card = new ArrayList<>(5);
+        card.add(stack.getHoverName());
+        card.addAll(lines.subList(start, start + 3));
+        int mines = ProgressLines.findMines(text);
+        if (mines >= 0) {
+            card.add(lines.get(mines));
+        }
+
+        long[] counts = ActiveTracker.counts(text.get(start + 2));
+        String objective = text.get(start).replaceAll("[0-9.,%]", "").strip();
+        String signature = name + "|" + objective + "|" + counts[1];
+        return new Found(new ActiveTracker.Entry(slot, kind, signature, counts[0], counts[1]), card);
+    }
+
+    private static ProgressCard card(Found found, boolean active) {
+        List<Component> lines = new ArrayList<>(found.lines());
+        if (active) {
+            lines.set(0, Component.empty()
+                    .append(lines.getFirst())
+                    .append(Component.literal("  Active").withStyle(style -> style
+                            .withColor(ChatFormatting.GREEN)
+                            .withBold(true)
+                            .withItalic(false))));
+        }
+        return new ProgressCard(List.copyOf(lines));
     }
 
     private static String plain(Component component) {
