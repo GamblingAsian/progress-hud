@@ -140,14 +140,7 @@ public final class ItemScanner {
     private static Component readableMines(Component original, String text) {
         String letters = ProgressLines.mineLetters(text);
         if (letters.isEmpty()) {
-            // Temporary: print the icon codes so each one can be matched to its letter.
-            String codes = String.join(" ", text.substring(text.indexOf(':') + 1).codePoints()
-                    .filter(c -> !Character.isWhitespace(c))
-                    .mapToObj(Integer::toHexString)
-                    .toList());
-            return Component.empty()
-                    .append(original)
-                    .append(Component.literal("  " + codes).withStyle(ChatFormatting.WHITE));
+            return original;
         }
         return Component.literal("MINES: ").withStyle(ChatFormatting.GRAY)
                 .append(Component.literal(letters).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD));

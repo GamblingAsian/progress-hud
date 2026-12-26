@@ -65,11 +65,23 @@ public final class ProgressLines {
         return -1;
     }
 
-    /** The mine letters after "MINES:", spaced out, or "" if they are not readable text. */
+    /** The server draws mine icons as 26 consecutive characters: U+A8F2 is A, U+A90B is Z. */
+    private static final char ICON_A = '\uA8F2';
+
+    /** The mine letters after "MINES:", spaced out, from either icons or ordinary text. */
     public static String mineLetters(String line) {
         String text = normalize(line);
-        String rest = text.substring(text.indexOf(':') + 1).replaceAll("[^A-Z]", "");
-        return String.join(" ", rest.split(""));
+        StringBuilder letters = new StringBuilder();
+        for (char c : text.substring(text.indexOf(':') + 1).toCharArray()) {
+            char letter = c >= ICON_A && c < ICON_A + 26 ? (char) ('A' + c - ICON_A) : c;
+            if (letter >= 'A' && letter <= 'Z') {
+                if (!letters.isEmpty()) {
+                    letters.append(' ');
+                }
+                letters.append(letter);
+            }
+        }
+        return letters.toString();
     }
 
     /** True if the percentage line reads 100% or more. */
