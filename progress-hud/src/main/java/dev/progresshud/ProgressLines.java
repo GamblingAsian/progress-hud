@@ -13,6 +13,10 @@ public final class ProgressLines {
 
     private static final Pattern PERCENT = Pattern.compile("([0-9]+(?:\\.[0-9]+)?)\\s*%");
 
+    /** A one-line form such as "26/2,700 BLOCKS". Anchored, so reward counts like "Bag (3/3)" do not match. */
+    private static final Pattern COMPACT =
+            Pattern.compile("^[^A-Z0-9]*[0-9][0-9,]*\\s*/\\s*[0-9][0-9,]*[^A-Z0-9(%]*[A-Z]{2,}");
+
     /** Unicode "small capital" letters some servers use, in A-Z order (X has none). */
     private static final String SMALL_CAPS = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ";
 
@@ -49,6 +53,23 @@ public final class ProgressLines {
             }
         }
         return -1;
+    }
+
+    /** Returns the index of a one-line "current/target THING" progress line, or -1. */
+    public static int findCompact(List<String> lines) {
+        for (int i = 0; i < lines.size(); i++) {
+            if (COMPACT.matcher(normalize(lines.get(i))).find()) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** The mine letters after "MINES:", spaced out, or "" if they are not readable text. */
+    public static String mineLetters(String line) {
+        String text = normalize(line);
+        String rest = text.substring(text.indexOf(':') + 1).replaceAll("[^A-Z]", "");
+        return String.join(" ", rest.split(""));
     }
 
     /** True if the percentage line reads 100% or more. */

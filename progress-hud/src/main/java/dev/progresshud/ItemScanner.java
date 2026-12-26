@@ -3,6 +3,9 @@ package dev.progresshud;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -10,7 +13,9 @@ import net.minecraft.world.item.component.ItemLore;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 public final class ItemScanner {
@@ -18,6 +23,8 @@ public final class ItemScanner {
     private static final int MAIN_SLOTS = 36;
     private static final String CONTRACT = "MINING CONTRACT";
     private static final String MAP = "TREASURE MAP";
+
+    private static final Set<String> LOGGED = new HashSet<>();
 
     private ItemScanner() {
     }
@@ -64,21 +71,73 @@ public final class ItemScanner {
         List<Component> lines = lore.styledLines();
         List<String> text = lines.stream().map(ItemScanner::plain).toList();
         int start = ProgressLines.find(text);
+        int length = 3;
+        if (start < 0) {
+            // Some items put everything on one line: "26/2,700 BLOCKS".
+            start = ProgressLines.findCompact(text);
+            length = 1;
+        }
         if (start < 0) {
             return null;
         }
         List<Component> card = new ArrayList<>(5);
-        card.add(stack.getHoverName());
-        card.addAll(lines.subList(start, start + 3));
+        card.add(readableTitle(stack.getHoverName()));
+        card.addAll(lines.subList(start, start + length));
         int mines = ProgressLines.findMines(text);
         if (mines >= 0) {
-            card.add(lines.get(mines));
+            card.add(readableMines(lines.get(mines), text.get(mines)));
         }
 
-        long[] counts = ActiveTracker.counts(text.get(start + 2));
-        String objective = text.get(start).replaceAll("[0-9.,%]", "").strip();
+        // The count is the last line of the three, or the only line.
+        long[] counts = ActiveTracker.counts(text.get(start + length - 1));
+        String objective = ProgressLines.normalize(text.get(start)).replaceAll("[^A-Z]", "");
         String signature = name + "|" + objective + "|" + counts[1];
         return new Found(new ActiveTracker.Entry(slot, kind, signature, counts[0], counts[1]), card);
+    }
+
+    /**
+     * Redraws the title in the default font, keeping its colors. The server's title uses
+     * resource pack fonts and spacing characters that do not show up outside its tooltip.
+     */
+    private static Component readableTitle(Component title) {
+        MutableComponent result = Component.empty();
+        title.visit((style, segment) -> {
+            StringBuilder kept = new StringBuilder();
+            for (int i = 0; i < segment.length(); i++) {
+                char c = segment.charAt(i);
+                if (c == '\u00a7' && i + 1 < segment.length()) {
+                    kept.append(c).append(segment.charAt(++i));
+                } else if ((c >= ' ' && c <= '~') || c == '\u2019' || (Character.isLetter(c) && c < 0x2C00)) {
+                    kept.append(c);
+                }
+            }
+            if (!kept.isEmpty()) {
+                TextColor color = style.getColor();
+                Style plainStyle = Style.EMPTY.withBold(true);
+                result.append(Component.literal(kept.toString())
+                        .setStyle(color == null ? plainStyle : plainStyle.withColor(color)));
+            }
+            return Optional.empty();
+        }, Style.EMPTY);
+        return result;
+    }
+
+    /** Swaps the small mine icons for large plain letters where the letters can be read. */
+    private static Component readableMines(Component original, String text) {
+        String letters = ProgressLines.mineLetters(text);
+        if (letters.isEmpty()) {
+            logUnreadable(text);
+            return original;
+        }
+        return Component.literal("MINES: ").withStyle(ChatFormatting.GRAY)
+                .append(Component.literal(letters).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD));
+    }
+
+    private static void logUnreadable(String text) {
+        if (LOGGED.add(text)) {
+            System.out.println("[progresshud] Unreadable mines line, code points: "
+                    + text.codePoints().mapToObj(Integer::toHexString).toList());
+        }
     }
 
     private static ProgressCard card(Found found, boolean active) {
