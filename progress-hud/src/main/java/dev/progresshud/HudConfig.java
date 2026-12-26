@@ -20,6 +20,8 @@ public final class HudConfig {
     public int x = 10;
     public int y = 10;
     public float scale = 0.85f;
+    /** 0 is fully see-through, 1 is solid black. */
+    public float backgroundOpacity = 0.0f;
 
     public static HudConfig load() {
         HudConfig config = null;
