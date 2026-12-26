@@ -15,7 +15,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 public final class ItemScanner {
@@ -101,7 +100,9 @@ public final class ItemScanner {
      */
     private static Component readableTitle(Component title) {
         MutableComponent result = Component.empty();
-        title.visit((style, segment) -> {
+        // toFlatList() splits the title into pieces that each carry their resolved style.
+        for (Component part : title.toFlatList()) {
+            String segment = part.getString();
             StringBuilder kept = new StringBuilder();
             for (int i = 0; i < segment.length(); i++) {
                 char c = segment.charAt(i);
@@ -112,13 +113,12 @@ public final class ItemScanner {
                 }
             }
             if (!kept.isEmpty()) {
-                TextColor color = style.getColor();
+                TextColor color = part.getStyle().getColor();
                 Style plainStyle = Style.EMPTY.withBold(true);
                 result.append(Component.literal(kept.toString())
                         .setStyle(color == null ? plainStyle : plainStyle.withColor(color)));
             }
-            return Optional.empty();
-        }, Style.EMPTY);
+        }
         return result;
     }
 
