@@ -10,6 +10,7 @@ import java.util.List;
 public final class HudRenderer {
     private static final int PADDING = 4;
     private static final int GAP = 3;
+    private static final int COLUMN_GAP = 8;
     private static final int TEXT = 0xFFFFFFFF;
 
     private HudRenderer() {
@@ -19,20 +20,22 @@ public final class HudRenderer {
     private record Layout(List<int[]> positions, int width, int height) {
     }
 
-    /** Stacks cards downward and starts a new column when the next one would not fit. */
+    /** Contracts go in the left column and maps to their right. A column that is too tall wraps. */
     private static Layout layout(Font font, List<ProgressCard> cards, int maxHeight) {
         List<int[]> positions = new ArrayList<>(cards.size());
         int left = 0;
         int top = 0;
         int columnWidth = 0;
         int height = 0;
+        boolean columnHasMaps = false;
         for (ProgressCard card : cards) {
             int cardHeight = cardHeight(font, card);
-            if (top > 0 && top + cardHeight > maxHeight) {
-                left += columnWidth + GAP;
+            if (top > 0 && (card.treasureMap() != columnHasMaps || top + cardHeight > maxHeight)) {
+                left += columnWidth + COLUMN_GAP;
                 top = 0;
                 columnWidth = 0;
             }
+            columnHasMaps = card.treasureMap();
             positions.add(new int[]{left, top});
             columnWidth = Math.max(columnWidth, cardWidth(font, card));
             height = Math.max(height, top + cardHeight);

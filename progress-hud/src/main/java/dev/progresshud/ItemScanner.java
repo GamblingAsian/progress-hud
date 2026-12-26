@@ -13,7 +13,6 @@ import net.minecraft.world.item.component.ItemLore;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -22,8 +21,6 @@ public final class ItemScanner {
     private static final int MAIN_SLOTS = 36;
     private static final String CONTRACT = "MINING CONTRACT";
     private static final String MAP = "TREASURE MAP";
-
-    private static final Set<String> LOGGED = new HashSet<>();
 
     private ItemScanner() {
     }
@@ -122,7 +119,9 @@ public final class ItemScanner {
             char c = segment.charAt(i);
             if (c == '\u00a7' && i + 1 < segment.length()) {
                 kept.append(c).append(segment.charAt(++i));
-            } else if ((c >= ' ' && c <= '~') || c == '\u2019' || (Character.isLetter(c) && c < 0x2C00)) {
+            } else if ((c >= ' ' && c <= '~') || c == '\u2019' || (Character.isLetter(c) && (c < 0x2C00 || (c >= 0xA720 && c <= 0xA7FF)))
+                    // Small-capital F and S live in a higher block than the other small capitals.
+                    || (c >= 0xA720 && c <= 0xA7FF)) {
                 kept.append(c);
             }
         }
@@ -141,18 +140,17 @@ public final class ItemScanner {
     private static Component readableMines(Component original, String text) {
         String letters = ProgressLines.mineLetters(text);
         if (letters.isEmpty()) {
-            logUnreadable(text);
-            return original;
+            // Temporary: print the icon codes so each one can be matched to its letter.
+            String codes = String.join(" ", text.substring(text.indexOf(':') + 1).codePoints()
+                    .filter(c -> !Character.isWhitespace(c))
+                    .mapToObj(Integer::toHexString)
+                    .toList());
+            return Component.empty()
+                    .append(original)
+                    .append(Component.literal("  " + codes).withStyle(ChatFormatting.WHITE));
         }
         return Component.literal("MINES: ").withStyle(ChatFormatting.GRAY)
                 .append(Component.literal(letters).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD));
-    }
-
-    private static void logUnreadable(String text) {
-        if (LOGGED.add(text)) {
-            System.out.println("[progresshud] Unreadable mines line, code points: "
-                    + text.codePoints().mapToObj(Integer::toHexString).toList());
-        }
     }
 
     private static ProgressCard card(Found found, boolean active) {
@@ -165,7 +163,7 @@ public final class ItemScanner {
                             .withBold(true)
                             .withItalic(false))));
         }
-        return new ProgressCard(List.copyOf(lines));
+        return new ProgressCard(List.copyOf(lines), found.entry().kind().equals(MAP));
     }
 
     private static String plain(Component component) {
