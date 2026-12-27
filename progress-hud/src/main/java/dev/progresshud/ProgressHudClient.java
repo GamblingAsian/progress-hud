@@ -31,7 +31,7 @@ implements ClientModInitializer {
     private final RateMeter contractMeter = new RateMeter();
     private final RateMeter mapMeter = new RateMeter();
     private final Updater updater = new Updater();
-    private boolean updateChecked;
+    private volatile String updateNotice;
     private HudConfig config;
     private KeyMapping toggleKey;
     private KeyMapping editKey;
@@ -54,21 +54,23 @@ implements ClientModInitializer {
                             .execute(() -> source.sendFeedback(Component.literal(message))));
                     return 1;
                 })));
+        if (Updater.settings().autoUpdate) {
+            this.updater.check((message, downloaded) -> {
+                if (downloaded) {
+                    this.updateNotice = message;
+                }
+            });
+        }
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
         HudElementRegistry.attachElementBefore((Identifier)VanillaHudElements.CHAT, (Identifier)ProgressHudClient.id("cards"), this::extractHud);
     }
 
     private void tick(Minecraft client) {
-        // Once per launch, on the first world or server joined.
-        if (!this.updateChecked && client.player != null) {
-            this.updateChecked = true;
-            if (Updater.settings().autoUpdate) {
-                this.updater.check((message, downloaded) -> {
-                    if (downloaded) {
-                        client.execute(() -> this.showAlert(Component.literal(message).withStyle(ChatFormatting.GREEN)));
-                    }
-                });
-            }
+        // The launch check can finish on the title screen, so its notice waits for a world.
+        String notice = this.updateNotice;
+        if (notice != null && client.player != null) {
+            this.updateNotice = null;
+            this.showAlert(Component.literal(notice).withStyle(ChatFormatting.GREEN));
         }
         while (this.toggleKey.consumeClick()) {
             this.config.enabled = !this.config.enabled;
