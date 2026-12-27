@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.regex.Pattern;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -21,6 +22,8 @@ public final class ItemScanner {
     private static final int MAIN_SLOTS = 36;
     private static final String CONTRACT = "MINING CONTRACT";
     private static final String MAP = "TREASURE MAP";
+
+    private static final Pattern REWARD = Pattern.compile("^[^A-Z0-9+]*[0-9][0-9,.]*[KMB]?\\b[^0-9%+]*\\b(XP|GEMS?|SHARDS?)\\b");
 
     private ItemScanner() {
     }
@@ -83,10 +86,24 @@ public final class ItemScanner {
         if (mines >= 0) {
             card.add(ItemScanner.readableMines((Component)lines.get(mines), text.get(mines)));
         }
+        if (kind.equals(CONTRACT)) {
+            card.addAll(ItemScanner.rewards(lines, text, start));
+        }
         long[] counts = ActiveTracker.counts(text.get(start + length - 1));
         String objective = ProgressLines.normalize(text.get(start)).replaceAll("[^A-Z]", "");
         String signature = name + "|" + objective + "|" + counts[1];
         return new Found(new ActiveTracker.Entry(slot, kind, signature, counts[0], counts[1]), card);
+    }
+
+    /** XP, gem and shard amounts listed above the progress block. Bonus lines start with + and are left out. */
+    private static List<Component> rewards(List<Component> lines, List<String> text, int progress) {
+        ArrayList<Component> rewards = new ArrayList<Component>(3);
+        for (int i = 0; i < progress; ++i) {
+            if (REWARD.matcher(ProgressLines.normalize(text.get(i))).find()) {
+                rewards.add(lines.get(i));
+            }
+        }
+        return rewards;
     }
 
     private static Component readableTitle(Component title) {
