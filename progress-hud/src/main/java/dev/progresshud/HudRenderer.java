@@ -74,6 +74,21 @@ public final class HudRenderer {
         graphics.pose().popMatrix();
     }
 
+    /** Big centred messages in the upper part of the screen, one under another. */
+    public static void drawAlerts(GuiGraphicsExtractor graphics, Font font, List<Component> messages) {
+        int y = graphics.guiHeight() / 4;
+        for (Component message : messages) {
+            // Double size, shrunk if a long name would run off the screen.
+            float scale = Math.min(2.0f, (graphics.guiWidth() - 10) / (float) Math.max(1, font.width(message)));
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(graphics.guiWidth() / 2f, y);
+            graphics.pose().scale(scale, scale);
+            graphics.centeredText(font, message, 0, 0, TEXT);
+            graphics.pose().popMatrix();
+            y += (int) ((font.lineHeight + 3) * scale);
+        }
+    }
+
     private static int cardWidth(Font font, ProgressCard card) {
         int widest = 0;
         for (Component line : card.lines()) {

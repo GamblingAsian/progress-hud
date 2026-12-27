@@ -1,16 +1,21 @@
 package dev.progresshud;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 
@@ -18,10 +23,15 @@ public class ProgressHudClient
 implements ClientModInitializer {
     private static final String MOD_ID = "progresshud";
     private static final int SCAN_INTERVAL_TICKS = 5;
+    private static final long ALERT_MS = 5_000;
     private static List<ProgressCard> cards = List.of();
+    private final CompletionWatcher watcher = new CompletionWatcher();
+    private final List<Alert> alerts = new ArrayList<>();
     private final ActiveTracker tracker = new ActiveTracker();
     private final RateMeter contractMeter = new RateMeter();
     private final RateMeter mapMeter = new RateMeter();
+    private final Updater updater = new Updater();
+    private boolean updateChecked;
     private HudConfig config;
     private KeyMapping toggleKey;
     private KeyMapping editKey;
@@ -36,11 +46,30 @@ implements ClientModInitializer {
         KeyMapping.Category category = KeyMapping.Category.register((Identifier)ProgressHudClient.id("main"));
         this.toggleKey = KeyMappingHelper.registerKeyMapping((KeyMapping)new KeyMapping("key.progresshud.toggle", InputConstants.Type.KEYBOARD, 11, category));
         this.editKey = KeyMappingHelper.registerKeyMapping((KeyMapping)new KeyMapping("key.progresshud.edit", InputConstants.Type.KEYBOARD, 13, category));
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> dispatcher.register(
+                ClientCommands.literal("update").executes(command -> {
+                    var source = command.getSource();
+                    source.sendFeedback(Component.literal("Checking for a Progress HUD update..."));
+                    this.updater.check((message, downloaded) -> Minecraft.getInstance()
+                            .execute(() -> source.sendFeedback(Component.literal(message))));
+                    return 1;
+                })));
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
         HudElementRegistry.attachElementBefore((Identifier)VanillaHudElements.CHAT, (Identifier)ProgressHudClient.id("cards"), this::extractHud);
     }
 
     private void tick(Minecraft client) {
+        // Once per launch, on the first world or server joined.
+        if (!this.updateChecked && client.player != null) {
+            this.updateChecked = true;
+            if (Updater.settings().autoUpdate) {
+                this.updater.check((message, downloaded) -> {
+                    if (downloaded) {
+                        client.execute(() -> this.showAlert(Component.literal(message).withStyle(ChatFormatting.GREEN)));
+                    }
+                });
+            }
+        }
         while (this.toggleKey.consumeClick()) {
             this.config.enabled = !this.config.enabled;
             this.config.save();
@@ -54,17 +83,40 @@ implements ClientModInitializer {
             this.tracker.reset();
             this.contractMeter.reset();
             this.mapMeter.reset();
+            this.watcher.reset();
+            this.alerts.clear();
         } else if (++this.ticks % SCAN_INTERVAL_TICKS == 0) {
-            cards = ItemScanner.scan((Player)client.player, this.tracker, this.contractMeter, this.mapMeter);
+            cards = ItemScanner.scan((Player)client.player, this.tracker, this.contractMeter, this.mapMeter,
+                    this.watcher, this::addAlert);
         }
     }
 
     private void extractHud(GuiGraphicsExtractor graphics) {
         Minecraft client = Minecraft.getInstance();
-        if (!this.config.enabled || cards.isEmpty() || client.debugEntries.isOverlayVisible() || client.gui.screen() instanceof HudEditScreen) {
+        if (!this.config.enabled || client.debugEntries.isOverlayVisible() || client.gui.screen() instanceof HudEditScreen) {
             return;
         }
-        HudRenderer.draw(graphics, client.font, cards, this.config);
+        if (!cards.isEmpty()) {
+            HudRenderer.draw(graphics, client.font, cards, this.config);
+        }
+        long now = System.nanoTime() / 1_000_000L;
+        this.alerts.removeIf(alert -> now >= alert.until());
+        if (!this.alerts.isEmpty()) {
+            HudRenderer.drawAlerts(graphics, client.font, this.alerts.stream().map(Alert::text).toList());
+        }
+    }
+
+    private void addAlert(Component mapName) {
+        Component text = Component.empty().append(mapName)
+                .append(Component.literal(" Completed!!!").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+        this.showAlert(text);
+    }
+
+    private void showAlert(Component text) {
+        this.alerts.add(new Alert(text, System.nanoTime() / 1_000_000L + ALERT_MS));
+    }
+
+    private record Alert(Component text, long until) {
     }
 
     private static Identifier id(String path) {
