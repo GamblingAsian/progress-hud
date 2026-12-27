@@ -2,13 +2,10 @@ package dev.progresshud;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Locale;
 import java.util.OptionalLong;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
@@ -31,12 +28,9 @@ public final class ItemScanner {
     private ItemScanner() {
     }
 
-    public static List<ProgressCard> scan(Player player, ActiveTracker tracker, RateMeter contractMeter, RateMeter mapMeter,
-            CompletionWatcher watcher, Consumer<Component> onMapCompleted) {
+    public static List<ProgressCard> scan(Player player, ActiveTracker tracker, RateMeter contractMeter, RateMeter mapMeter) {
         Inventory inventory = player.getInventory();
         ArrayList<Found> found = new ArrayList<Found>();
-        ArrayList<CompletionWatcher.Seen> maps = new ArrayList<CompletionWatcher.Seen>();
-        Map<String, Component> mapTitles = new HashMap<String, Component>();
         for (int i = 0; i <= MAIN_SLOTS; ++i) {
             ItemStack stack = i < MAIN_SLOTS ? inventory.getItem(i) : player.getOffhandItem();
             if (stack.isEmpty()) continue;
@@ -44,15 +38,8 @@ public final class ItemScanner {
             String kind = name.contains(CONTRACT) ? CONTRACT : (name.contains(MAP) ? MAP : null);
             if (kind == null) continue;
             Found item = ItemScanner.extract(i, kind, name, stack);
-            if (kind.equals(MAP) && (item != null || ItemScanner.saysComplete(stack))) {
-                maps.add(new CompletionWatcher.Seen(name, item == null || ItemScanner.finished(item)));
-                mapTitles.put(name, ItemScanner.readableTitle(stack.getHoverName()));
-            }
             if (item == null) continue;
             found.add(item);
-        }
-        for (String completed : watcher.update(maps)) {
-            onMapCompleted.accept(mapTitles.get(completed));
         }
         Set<Integer> active = tracker.update(found.stream().map(Found::entry).toList());
         Component contractRate = ItemScanner.rate(found, active, CONTRACT, contractMeter);
@@ -62,17 +49,6 @@ public final class ItemScanner {
             Component rate = f.entry().kind().equals(CONTRACT) ? contractRate : mapRate;
             return ItemScanner.card(f, isActive, isActive ? rate : null);
         }).toList();
-    }
-
-    private static boolean finished(Found item) {
-        return item.entry().finished() || ProgressLines.isComplete(ItemScanner.plain(item.lines().get(1)));
-    }
-
-    /** For a finished map whose progress lines have been replaced by a "completed" message. */
-    private static boolean saysComplete(ItemStack stack) {
-        ItemLore lore = (ItemLore)stack.get(DataComponents.LORE);
-        return lore != null && lore.styledLines().stream()
-                .anyMatch(line -> ProgressLines.normalize(ItemScanner.plain(line)).contains("COMPLETED"));
     }
 
     private static Component rate(List<Found> found, Set<Integer> active, String kind, RateMeter meter) {

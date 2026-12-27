@@ -20,6 +20,10 @@ public final class ProgressLines {
     /** Unicode "small capital" letters some servers use, in A-Z order (X has none). */
     private static final String SMALL_CAPS = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ";
 
+    /** The server's chat notice. No colon may come first, so players quoting it in chat are ignored. */
+    private static final Pattern MAP_READY =
+            Pattern.compile("^[^:]*?\\bYOUR ([A-Z ]{0,40}?TREASURE MAP) IS READY\\b");
+
     private ProgressLines() {
     }
 
@@ -88,6 +92,22 @@ public final class ProgressLines {
     public static boolean isComplete(String percentLine) {
         Matcher m = PERCENT.matcher(percentLine);
         return m.find() && Double.parseDouble(m.group(1)) >= 100;
+    }
+
+    /** The map's name, such as "Standard Treasure Map", if this chat message says it is ready; else null. */
+    public static String readyMap(String message) {
+        Matcher m = MAP_READY.matcher(normalize(message));
+        if (!m.find()) {
+            return null;
+        }
+        StringBuilder name = new StringBuilder();
+        for (String word : m.group(1).strip().split(" +")) {
+            if (!name.isEmpty()) {
+                name.append(' ');
+            }
+            name.append(word.charAt(0)).append(word.substring(1).toLowerCase(Locale.ROOT));
+        }
+        return name.toString();
     }
 
     /** Returns the index of the "MINES: ..." line, or -1. */

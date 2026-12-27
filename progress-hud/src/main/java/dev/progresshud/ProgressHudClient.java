@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.ChatFormatting;
@@ -25,7 +26,6 @@ implements ClientModInitializer {
     private static final int SCAN_INTERVAL_TICKS = 5;
     private static final long ALERT_MS = 5_000;
     private static List<ProgressCard> cards = List.of();
-    private final CompletionWatcher watcher = new CompletionWatcher();
     private final List<Alert> alerts = new ArrayList<>();
     private final ActiveTracker tracker = new ActiveTracker();
     private final RateMeter contractMeter = new RateMeter();
@@ -61,6 +61,13 @@ implements ClientModInitializer {
                 }
             });
         }
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            String map = ProgressLines.readyMap(ChatFormatting.stripFormatting(message.getString()));
+            if (map != null) {
+                this.showAlert(Component.literal(map + " Completed!!!")
+                        .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+            }
+        });
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
         HudElementRegistry.attachElementBefore((Identifier)VanillaHudElements.CHAT, (Identifier)ProgressHudClient.id("cards"), this::extractHud);
     }
@@ -85,11 +92,9 @@ implements ClientModInitializer {
             this.tracker.reset();
             this.contractMeter.reset();
             this.mapMeter.reset();
-            this.watcher.reset();
             this.alerts.clear();
         } else if (++this.ticks % SCAN_INTERVAL_TICKS == 0) {
-            cards = ItemScanner.scan((Player)client.player, this.tracker, this.contractMeter, this.mapMeter,
-                    this.watcher, this::addAlert);
+            cards = ItemScanner.scan((Player)client.player, this.tracker, this.contractMeter, this.mapMeter);
         }
     }
 
@@ -106,12 +111,6 @@ implements ClientModInitializer {
         if (!this.alerts.isEmpty()) {
             HudRenderer.drawAlerts(graphics, client.font, this.alerts.stream().map(Alert::text).toList());
         }
-    }
-
-    private void addAlert(Component mapName) {
-        Component text = Component.empty().append(mapName)
-                .append(Component.literal(" Completed!!!").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
-        this.showAlert(text);
     }
 
     private void showAlert(Component text) {
