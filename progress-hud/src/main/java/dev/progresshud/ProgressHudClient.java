@@ -16,15 +16,17 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Player;
 
 public class ProgressHudClient
 implements ClientModInitializer {
     private static final String MOD_ID = "progresshud";
     private static final int SCAN_INTERVAL_TICKS = 5;
-    private static final long ALERT_MS = 5_000;
     private static List<ProgressCard> cards = List.of();
     private final List<Alert> alerts = new ArrayList<>();
     private final ActiveTracker tracker = new ActiveTracker();
@@ -63,9 +65,9 @@ implements ClientModInitializer {
         }
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             String name = ProgressLines.completedName(ChatFormatting.stripFormatting(message.getString()));
-            if (name != null) {
-                this.showAlert(Component.literal(name + " Completed!!!")
-                        .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+            if (name != null && this.showAlert(Component.literal(name + " Completed!!!")
+                        .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)) && this.config.enabled) {
+                ProgressHudClient.playCompleted(this.config);
             }
         });
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
@@ -94,7 +96,7 @@ implements ClientModInitializer {
             this.mapMeter.reset();
             this.alerts.clear();
         } else if (++this.ticks % SCAN_INTERVAL_TICKS == 0) {
-            cards = ItemScanner.scan((Player)client.player, this.tracker, this.contractMeter, this.mapMeter);
+            cards = ItemScanner.scan((Player)client.player, this.tracker, this.contractMeter, this.mapMeter, this.config);
         }
     }
 
@@ -113,10 +115,20 @@ implements ClientModInitializer {
         }
     }
 
-    private void showAlert(Component text) {
-        // A repeated message restarts its time instead of showing twice.
-        this.alerts.removeIf(alert -> alert.text().getString().equals(text.getString()));
-        this.alerts.add(new Alert(text, System.nanoTime() / 1_000_000L + ALERT_MS));
+    static void playCompleted(HudConfig config) {
+        if (config.soundVolume > 0) {
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(
+                    BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.PLAYER_LEVELUP), 1.0f, config.soundVolume));
+        }
+    }
+
+    /** Returns false if the same message was already showing, in which case its time restarts. */
+    private boolean showAlert(Component text) {
+        long now = System.nanoTime() / 1_000_000L;
+        this.alerts.removeIf(alert -> now >= alert.until());
+        boolean repeated = this.alerts.removeIf(alert -> alert.text().getString().equals(text.getString()));
+        this.alerts.add(new Alert(text, now + this.config.messageSeconds * 1000L));
+        return !repeated;
     }
 
     private record Alert(Component text, long until) {

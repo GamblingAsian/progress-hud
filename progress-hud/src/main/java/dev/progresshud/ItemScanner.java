@@ -1,7 +1,6 @@
 package dev.progresshud;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.OptionalLong;
@@ -28,27 +27,58 @@ public final class ItemScanner {
     private ItemScanner() {
     }
 
-    public static List<ProgressCard> scan(Player player, ActiveTracker tracker, RateMeter contractMeter, RateMeter mapMeter) {
+    public static List<ProgressCard> scan(Player player, ActiveTracker tracker, RateMeter contractMeter, RateMeter mapMeter, HudConfig config) {
         Inventory inventory = player.getInventory();
         ArrayList<Found> found = new ArrayList<Found>();
+        int contractClaims = 0;
+        int mapClaims = 0;
         for (int i = 0; i <= MAIN_SLOTS; ++i) {
             ItemStack stack = i < MAIN_SLOTS ? inventory.getItem(i) : player.getOffhandItem();
             if (stack.isEmpty()) continue;
             String name = ProgressLines.normalize(ItemScanner.plain(stack.getHoverName()));
             String kind = name.contains(CONTRACT) ? CONTRACT : (name.contains(MAP) ? MAP : null);
             if (kind == null) continue;
-            Found item = ItemScanner.extract(i, kind, name, stack);
+            Found item = ItemScanner.extract(i, kind, name, stack, config);
+            // A finished item can lose its progress lines, so it may have no card of its own.
+            if (item == null ? ItemScanner.saysClaim(stack) : item.entry().finished()) {
+                if (kind.equals(CONTRACT)) {
+                    contractClaims += stack.getCount();
+                } else {
+                    mapClaims += stack.getCount();
+                }
+            }
             if (item == null) continue;
             found.add(item);
         }
         Set<Integer> active = tracker.update(found.stream().map(Found::entry).toList());
         Rate contractRate = ItemScanner.rate(found, active, CONTRACT, contractMeter);
         Rate mapRate = ItemScanner.rate(found, active, MAP, mapMeter);
-        return found.stream().sorted(Comparator.comparing((Found f) -> !f.entry().kind().equals(CONTRACT))).map(f -> {
+        ArrayList<ProgressCard> contracts = new ArrayList<ProgressCard>();
+        ArrayList<ProgressCard> maps = new ArrayList<ProgressCard>();
+        for (Found f : found) {
             boolean isActive = active.contains(f.entry().slot());
             Rate rate = f.entry().kind().equals(CONTRACT) ? contractRate : mapRate;
-            return ItemScanner.card(f, isActive, isActive ? rate : null);
-        }).toList();
+            ProgressCard card = ItemScanner.card(f, isActive, isActive && config.showRate ? rate : null);
+            (card.treasureMap() ? maps : contracts).add(card);
+        }
+        if (config.showClaims && contractClaims > 0) {
+            contracts.add(ItemScanner.claims(contractClaims, "contract", false));
+        }
+        if (config.showClaims && mapClaims > 0) {
+            maps.add(ItemScanner.claims(mapClaims, "map", true));
+        }
+        contracts.addAll(maps);
+        return contracts;
+    }
+
+    private static boolean saysClaim(ItemStack stack) {
+        ItemLore lore = (ItemLore)stack.get(DataComponents.LORE);
+        return lore != null && ProgressLines.saysClaim(lore.styledLines().stream().map(ItemScanner::plain).toList());
+    }
+
+    private static ProgressCard claims(int count, String thing, boolean treasureMap) {
+        Component line = Component.literal(ProgressLines.claimLine(count, thing)).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);
+        return new ProgressCard(List.of(line), treasureMap, null, 0);
     }
 
     private static Rate rate(List<Found> found, Set<Integer> active, String kind, RateMeter meter) {
@@ -68,7 +98,7 @@ public final class ItemScanner {
         return Component.literal((String)label).withStyle(ChatFormatting.GRAY).append((Component)Component.literal((String)value).withStyle(new ChatFormatting[]{ChatFormatting.WHITE, ChatFormatting.BOLD}));
     }
 
-    private static Found extract(int slot, String kind, String name, ItemStack stack) {
+    private static Found extract(int slot, String kind, String name, ItemStack stack, HudConfig config) {
         ItemLore lore = (ItemLore)stack.get(DataComponents.LORE);
         if (lore == null) {
             return null;
@@ -93,10 +123,10 @@ public final class ItemScanner {
         }
         card.addAll(lines.subList(start, start + length));
         int mines = ProgressLines.findMines(text);
-        if (mines >= 0) {
+        if (mines >= 0 && config.showMines) {
             card.add(ItemScanner.readableMines((Component)lines.get(mines), text.get(mines)));
         }
-        if (kind.equals(CONTRACT)) {
+        if (kind.equals(CONTRACT) && config.showRewards) {
             card.addAll(ItemScanner.rewards(lines, text, start));
         }
         int progressLine = (percent != null ? 1 : 0) + length;
