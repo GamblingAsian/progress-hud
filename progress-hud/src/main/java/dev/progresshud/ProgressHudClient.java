@@ -47,7 +47,7 @@ implements ClientModInitializer {
         this.toggleKey = KeyMappingHelper.registerKeyMapping((KeyMapping)new KeyMapping("key.progresshud.toggle", InputConstants.Type.KEYBOARD, 11, category));
         this.editKey = KeyMappingHelper.registerKeyMapping((KeyMapping)new KeyMapping("key.progresshud.edit", InputConstants.Type.KEYBOARD, 13, category));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> dispatcher.register(
-                ClientCommands.literal("update").executes(command -> {
+                ClientCommands.literal("updatetreasure").executes(command -> {
                     var source = command.getSource();
                     source.sendFeedback(Component.literal("Checking for a Progress HUD update..."));
                     this.updater.check((message, downloaded) -> Minecraft.getInstance()
