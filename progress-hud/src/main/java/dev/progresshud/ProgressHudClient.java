@@ -1,6 +1,7 @@
 package dev.progresshud;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.api.ClientModInitializer;
@@ -17,11 +18,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemLore;
 
 public class ProgressHudClient
 implements ClientModInitializer {
@@ -37,6 +41,9 @@ implements ClientModInitializer {
     private HudConfig config;
     private KeyMapping toggleKey;
     private KeyMapping editKey;
+    private KeyMapping finderKey;
+    /** What /findblock searches for. It waits for a tick, because the chat closes after the command runs. */
+    private String findBlock;
     private int ticks;
 
     static List<ProgressCard> cards() {
@@ -48,6 +55,15 @@ implements ClientModInitializer {
         KeyMapping.Category category = KeyMapping.Category.register((Identifier)ProgressHudClient.id("main"));
         this.toggleKey = KeyMappingHelper.registerKeyMapping((KeyMapping)new KeyMapping("key.progresshud.toggle", InputConstants.Type.KEYBOARD, 11, category));
         this.editKey = KeyMappingHelper.registerKeyMapping((KeyMapping)new KeyMapping("key.progresshud.edit", InputConstants.Type.KEYBOARD, 13, category));
+        this.finderKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.progresshud.finder", InputConstants.KEY_M, category));
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> dispatcher.register(
+                ClientCommands.literal("findblock").executes(command -> {
+                    this.findBlock = "";
+                    return 1;
+                }).then(ClientCommands.argument("block", StringArgumentType.greedyString()).executes(command -> {
+                    this.findBlock = StringArgumentType.getString(command, "block");
+                    return 1;
+                }))));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> dispatcher.register(
                 ClientCommands.literal("updatetreasure").executes(command -> {
                     var source = command.getSource();
@@ -89,7 +105,16 @@ implements ClientModInitializer {
             if (client.player == null || client.gui.screen() != null) continue;
             client.gui.setScreen((Screen)new HudEditScreen(this.config));
         }
+        while (this.finderKey.consumeClick()) {
+            if (client.player == null || client.gui.screen() != null) continue;
+            client.gui.setScreen(new BlockFinderScreen(ProgressHudClient.blockOnMap(client.player)));
+        }
+        if (this.findBlock != null && client.player != null && client.gui.screen() == null) {
+            client.gui.setScreen(new BlockFinderScreen(this.findBlock));
+            this.findBlock = null;
+        }
         if (client.player == null) {
+            this.findBlock = null;
             cards = List.of();
             this.tracker.reset();
             this.contractMeter.reset();
@@ -100,9 +125,25 @@ implements ClientModInitializer {
         }
     }
 
+    /** The block that the first Elder Treasure Map in the inventory asks for, or "". */
+    private static String blockOnMap(Player player) {
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); ++slot) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            ItemLore lore = stack.get(DataComponents.LORE);
+            if (lore == null) continue;
+            String block = BlockFinderScreen.finder().blockOnMap(ChatFormatting.stripFormatting(stack.getHoverName().getString()),
+                    lore.styledLines().stream().map(line -> ChatFormatting.stripFormatting(line.getString())).toList());
+            if (!block.isEmpty()) {
+                return block;
+            }
+        }
+        return "";
+    }
+
     private void extractHud(GuiGraphicsExtractor graphics) {
         Minecraft client = Minecraft.getInstance();
-        if (!this.config.enabled || client.debugEntries.isOverlayVisible() || client.gui.screen() instanceof HudEditScreen) {
+        if (!this.config.enabled || client.debugEntries.isOverlayVisible() || client.gui.screen() instanceof HudEditScreen
+                || client.gui.screen() instanceof BlockFinderScreen) {
             return;
         }
         if (!cards.isEmpty()) {
