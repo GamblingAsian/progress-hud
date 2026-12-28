@@ -1,39 +1,25 @@
 # Progress HUD (Fabric, Minecraft 26.4.1)
 
-Client-side HUD showing Mining Contract and Treasure Map progress from your inventory.
+Client-side HUD showing Mining Contract and Treasure Map progress from your inventory,
+with Blocks/Min, an ETA, and a message on screen when one is completed.
 
-**Status: not yet compiled or run in game.**
+## Install
+Put the jar from the [latest release](https://github.com/GamblingAsian/progress-hud/releases/latest)
+in `.minecraft/mods/` along with Fabric API. Needs Fabric Loader 0.20.1+ and Java 25.
 
-## Requirements
-- JDK 25 (26.x does not run on Java 21)
-- Fabric Loader 0.20.1+ and Fabric API 0.170.0+26.4.1
-
-## Build
-This zip has no Gradle wrapper (it includes a binary file). Either:
-
-- copy `gradlew`, `gradlew.bat` and `gradle/` from https://github.com/FabricMC/fabric-example-mod
-  and set `distributionUrl` in `gradle/wrapper/gradle-wrapper.properties` to Gradle 9.8.0 or newer, or
-- with Gradle 9.8.0+ installed, run `gradle wrapper --gradle-version 9.8.0`.
-
-Then, with JDK 25 active:
-
-    ./gradlew build        (Windows: gradlew.bat build)
-
-The mod jar is in `build/libs/`. Put it in `.minecraft/mods/` along with Fabric API.
+The mod checks for a new version at launch and installs it when the game closes.
 
 ## Controls
 - `H`: show or hide the HUD
 - `J`: edit mode (drag to move, scroll to resize, Esc to save)
+- `/updatetreasure`: check for an update now
 
-Both can be rebound under Controls.
+## Config (edit while the game is closed)
+- `config/progress-hud.json`: `enabled`, `x`, `y`, `scale`, `backgroundOpacity` (0 to 1)
+- `config/progress-hud-update.json`: `autoUpdate`; `token` is only needed if the repo is private
 
-## Config: `config/progress-hud.json`
-    { "enabled": true, "x": 10, "y": 10, "scale": 0.85 }
+## Build
+With JDK 25 and Gradle 9.8.0+, run `gradle build` in this folder. The jar is in `build/libs/`.
 
-Edit it while the game is closed.
-
-## Behaviour notes
-- Scans hotbar, main inventory and offhand every 5 ticks.
-- A card needs a lore block of: a line with `%`, a bar line with no plain letters or digits,
-  then a line with digits. A matching item without that block is skipped.
-  If your server draws its bar with letters, change the check in `ProgressLines.java`.
+Every push to `main` that changes more than `.md` files is tested, built and released,
+and players' updaters then install it.

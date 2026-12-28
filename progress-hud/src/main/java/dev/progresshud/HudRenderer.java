@@ -16,13 +16,31 @@ public final class HudRenderer {
     private HudRenderer() {
     }
 
-    /** Where each card goes, and the size of the whole block, in unscaled pixels. */
-    private record Layout(List<int[]> positions, int width, int height) {
+    /** Where one card goes, its size, and where its ETA starts, in unscaled pixels. */
+    private record Box(int left, int top, int width, int height, int etaLeft) {
+    }
+
+    /** Every card's box, and the size of the whole block, in unscaled pixels. */
+    private record Layout(List<Box> boxes, int width, int height) {
+    }
+
+    // Measuring text is the slow part of drawing, and cards only change when the inventory is scanned.
+    private static List<ProgressCard> lastCards;
+    private static int lastMaxHeight;
+    private static Layout lastLayout;
+
+    private static Layout cachedLayout(Font font, List<ProgressCard> cards, int maxHeight) {
+        if (cards != lastCards || maxHeight != lastMaxHeight) {
+            lastLayout = layout(font, cards, maxHeight);
+            lastCards = cards;
+            lastMaxHeight = maxHeight;
+        }
+        return lastLayout;
     }
 
     /** Contracts go in the left column and maps to their right. A column that is too tall wraps. */
     private static Layout layout(Font font, List<ProgressCard> cards, int maxHeight) {
-        List<int[]> positions = new ArrayList<>(cards.size());
+        List<Box> boxes = new ArrayList<>(cards.size());
         int left = 0;
         int top = 0;
         int columnWidth = 0;
@@ -36,16 +54,19 @@ public final class HudRenderer {
                 columnWidth = 0;
             }
             columnHasMaps = card.treasureMap();
-            positions.add(new int[]{left, top});
-            columnWidth = Math.max(columnWidth, cardWidth(font, card));
+            int cardWidth = cardWidth(font, card);
+            int etaLeft = card.eta() == null ? 0 : left + PADDING + etaRight(font, card) - font.width(card.eta());
+            boxes.add(new Box(left, top, cardWidth, cardHeight, etaLeft));
+            columnWidth = Math.max(columnWidth, cardWidth);
             height = Math.max(height, top + cardHeight);
             top += cardHeight + GAP;
         }
-        return new Layout(positions, left + columnWidth, height);
+        return new Layout(boxes, left + columnWidth, height);
     }
 
-    public static void draw(GuiGraphicsExtractor graphics, Font font, List<ProgressCard> cards, HudConfig config) {
-        Layout layout = layout(font, cards, (int) (graphics.guiHeight() / config.scale));
+    /** Draws the cards and returns the {x, y} they were drawn at, which is always on screen. */
+    public static int[] draw(GuiGraphicsExtractor graphics, Font font, List<ProgressCard> cards, HudConfig config) {
+        Layout layout = cachedLayout(font, cards, (int) (graphics.guiHeight() / config.scale));
         // Clamp at draw time only, so a smaller window does not overwrite the saved position.
         int x = Math.clamp(config.x, 0, Math.max(0, graphics.guiWidth() - (int) (layout.width() * config.scale)));
         int y = Math.clamp(config.y, 0, Math.max(0, graphics.guiHeight() - (int) (layout.height() * config.scale)));
@@ -59,23 +80,22 @@ public final class HudRenderer {
 
         for (int i = 0; i < cards.size(); i++) {
             ProgressCard card = cards.get(i);
-            int left = layout.positions().get(i)[0];
-            int top = layout.positions().get(i)[1];
+            Box box = layout.boxes().get(i);
             if (background != 0) {
-                graphics.fill(left, top, left + cardWidth(font, card), top + cardHeight(font, card), background);
+                graphics.fill(box.left(), box.top(), box.left() + box.width(), box.top() + box.height(), background);
             }
-            int lineY = top + PADDING;
+            int lineY = box.top() + PADDING;
             for (Component line : card.lines()) {
-                graphics.text(font, line, left + PADDING, lineY, TEXT, true);
+                graphics.text(font, line, box.left() + PADDING, lineY, TEXT, true);
                 lineY += font.lineHeight + 1;
             }
             if (card.eta() != null) {
-                graphics.text(font, card.eta(), left + PADDING + etaRight(font, card) - font.width(card.eta()),
-                        lineY - font.lineHeight - 1, TEXT, true);
+                graphics.text(font, card.eta(), box.etaLeft(), lineY - font.lineHeight - 1, TEXT, true);
             }
         }
 
         graphics.pose().popMatrix();
+        return new int[]{x, y};
     }
 
     /** Big centred messages in the upper part of the screen, one under another. */

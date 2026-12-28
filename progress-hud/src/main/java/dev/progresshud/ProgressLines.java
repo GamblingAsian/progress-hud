@@ -11,8 +11,6 @@ public final class ProgressLines {
     private static final Pattern DIGIT = Pattern.compile("[0-9]");
     private static final Pattern WORD = Pattern.compile("[A-Z]{2,}");
 
-    private static final Pattern PERCENT = Pattern.compile("([0-9]+(?:\\.[0-9]+)?)\\s*%");
-
     /** A one-line form such as "26/2,700 BLOCKS". Anchored, so reward counts like "Bag (3/3)" do not match. */
     private static final Pattern COMPACT =
             Pattern.compile("^[^A-Z0-9]*[0-9][0-9,]*\\s*/\\s*[0-9][0-9,]*[^A-Z0-9(%]*[A-Z]{2,}");
@@ -90,12 +88,6 @@ public final class ProgressLines {
             }
         }
         return letters.toString();
-    }
-
-    /** True if the percentage line reads 100% or more. */
-    public static boolean isComplete(String percentLine) {
-        Matcher m = PERCENT.matcher(percentLine);
-        return m.find() && Double.parseDouble(m.group(1)) >= 100;
     }
 
     /**

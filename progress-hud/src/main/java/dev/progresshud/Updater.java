@@ -6,6 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.metadata.version.VersionPredicate;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -192,12 +193,22 @@ public final class Updater {
                 }
                 JsonObject json = JsonParser.parseReader(new InputStreamReader(zip, StandardCharsets.UTF_8)).getAsJsonObject();
                 if (json.get("id").getAsString().equals(MOD_ID) && json.get("version").getAsString().equals(version)) {
+                    requireThisMinecraft(json, version);
                     return;
                 }
                 break;
             }
         }
         throw new IOException("the download is not Progress HUD " + version);
+    }
+
+    /** Installing a build for another Minecraft version would stop the game from starting. */
+    private static void requireThisMinecraft(JsonObject json, String version) throws Exception {
+        String wanted = json.getAsJsonObject("depends").get("minecraft").getAsString();
+        var running = FabricLoader.getInstance().getModContainer("minecraft").orElseThrow().getMetadata().getVersion();
+        if (!VersionPredicate.parse(wanted).test(running)) {
+            throw new IOException(version + " needs Minecraft " + wanted + ", and this is " + running.getFriendlyString());
+        }
     }
 
     private synchronized void hook(Path jar) {

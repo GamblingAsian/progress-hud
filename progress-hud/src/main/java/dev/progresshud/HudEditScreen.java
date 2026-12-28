@@ -16,17 +16,23 @@ public class HudEditScreen extends Screen {
             Component.literal("MINES: B C H"))));
 
     private final HudConfig config;
+    /** Where the HUD was last drawn, which can differ from the saved position in a small window. */
+    private int[] drawn;
+    /** The exact position during a drag. Whole pixels alone would lose slow movements. */
+    private double dragX;
+    private double dragY;
 
     public HudEditScreen(HudConfig config) {
         super(Component.translatable("screen.progresshud.edit"));
         this.config = config;
+        this.drawn = new int[]{config.x, config.y};
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
         super.extractRenderState(graphics);
         List<ProgressCard> cards = ProgressHudClient.cards();
-        HudRenderer.draw(graphics, this.font, cards.isEmpty() ? SAMPLE : cards, this.config);
+        this.drawn = HudRenderer.draw(graphics, this.font, cards.isEmpty() ? SAMPLE : cards, this.config);
         graphics.centeredText(this.font, this.title, this.width / 2, this.height / 2, 0xFFFFFFFF);
     }
 
@@ -39,13 +45,17 @@ public class HudEditScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         // Returning true makes this screen receive the drag events that follow.
         this.setDragging(true);
+        this.dragX = this.drawn[0];
+        this.dragY = this.drawn[1];
         return true;
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        this.config.x = Math.clamp((int) Math.round(this.config.x + dragX), 0, this.width - 10);
-        this.config.y = Math.clamp((int) Math.round(this.config.y + dragY), 0, this.height - 10);
+    public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+        this.dragX += deltaX;
+        this.dragY += deltaY;
+        this.config.x = Math.clamp(Math.round(this.dragX), 0, this.width - 10);
+        this.config.y = Math.clamp(Math.round(this.dragY), 0, this.height - 10);
         return true;
     }
 

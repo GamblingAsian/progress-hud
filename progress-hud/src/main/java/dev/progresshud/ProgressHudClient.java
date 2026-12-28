@@ -73,9 +73,9 @@ implements ClientModInitializer {
     }
 
     private void tick(Minecraft client) {
-        // The launch check can finish on the title screen, so its notice waits for a world.
+        // The launch check can finish on the title screen, so its notice waits until the game is in view.
         String notice = this.updateNotice;
-        if (notice != null && client.player != null) {
+        if (notice != null && client.player != null && client.gui.screen() == null) {
             this.updateNotice = null;
             this.showAlert(Component.literal(notice).withStyle(ChatFormatting.GREEN));
         }
@@ -114,6 +114,8 @@ implements ClientModInitializer {
     }
 
     private void showAlert(Component text) {
+        // A repeated message restarts its time instead of showing twice.
+        this.alerts.removeIf(alert -> alert.text().getString().equals(text.getString()));
         this.alerts.add(new Alert(text, System.nanoTime() / 1_000_000L + ALERT_MS));
     }
 

@@ -2,6 +2,9 @@ name: build
 
 on:
   push:
+    # Every build on main goes out to players, so skip changes that only touch the notes.
+    paths-ignore:
+      - '**.md'
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,70 @@
+package dev.progresshud;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Runs before every release, because a release is installed by everyone's updater. */
+class ProgressTest {
+    @Test
+    void completedNotices() {
+        assertEquals("Scholar's Mining Contract", ProgressLines.completedName(
+                "! Your \uE123 Scholar's Mining Contract is complete. Right-click it to claim 20,600 XP."));
+        assertEquals("Standard Treasure Map", ProgressLines.completedName(
+                "Your Standard Treasure map is ready. Right-Click it to claim."));
+        assertNull(ProgressLines.completedName("[VIP] Bob: your scholar's mining contract is complete"));
+        assertNull(ProgressLines.completedName("Only your first contract gets progress."));
+    }
+
+    @Test
+    void percentOfOneLineContracts() {
+        assertEquals("BLOCKS 0.9%", ProgressLines.percentLine("27/2,850 \u0299\u029f\u1d0f\u1d04\u1d0b\ua731"));
+        assertEquals("BLOCKS 99.9%", ProgressLines.percentLine("2,849/2,850 BLOCKS"));
+        assertEquals("BLOCKS 100%", ProgressLines.percentLine("2,850/2,850 BLOCKS"));
+        assertNull(ProgressLines.percentLine("Bag (3/3)"));
+    }
+
+    @Test
+    void findsProgressInLore() {
+        assertEquals(1, ProgressLines.find(List.of("+50% QUILL BONUS", "BLOCKS 36%", "||||", "1,030 2,850")));
+        assertEquals(1, ProgressLines.findCompact(List.of("Card Pack (1/4)", "27/2,850 BLOCKS")));
+        assertEquals("A B C", ProgressLines.mineLetters("MINES: \uA8F2 \uA8F3 \uA8F4"));
+    }
+
+    @Test
+    void rateAndEta() {
+        RateMeter meter = new RateMeter();
+        meter.update("a", 0, 0);
+        meter.update("a", 10, 1_000);
+        assertEquals(60, meter.update("a", 20, 11_000).orElseThrow());
+        assertEquals(0, meter.update("a", 20, 50_000).orElseThrow());
+        assertEquals("15m 10s", RateMeter.eta(1820, 120));
+        assertEquals("1h 16m", RateMeter.eta(4574, 60));
+        assertEquals("--", RateMeter.eta(100, 0));
+    }
+
+    @Test
+    void activeFollowsProgress() {
+        ActiveTracker tracker = new ActiveTracker();
+        assertEquals(Set.of(1), tracker.update(List.of(entry(1, "a", 5), entry(2, "b", 5))));
+        assertEquals(Set.of(2), tracker.update(List.of(entry(1, "a", 5), entry(2, "b", 6))));
+        assertEquals(Set.of(1), tracker.update(List.of(entry(1, "a", 5), entry(2, "b", 100))));
+    }
+
+    @Test
+    void versions() {
+        assertTrue(Updater.newer("1.0.10", "1.0.9"));
+        assertFalse(Updater.newer("1.0.25", "1.0.25"));
+        assertFalse(Updater.newer("1.0.9", "1.0.10"));
+    }
+
+    private static ActiveTracker.Entry entry(int slot, String name, long current) {
+        return new ActiveTracker.Entry(slot, "MINING CONTRACT", name, current, 100);
+    }
+}
