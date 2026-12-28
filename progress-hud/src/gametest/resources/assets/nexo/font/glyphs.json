@@ -1,0 +1,14 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "minebounds:ranks/prison_ranks.png",
+      "height": 7,
+      "ascent": 7,
+      "chars": [
+        "\ua900\ua901\ua902\ua903\ua904\ua905\ua906\ua907\ua908\ua909\ua90a\ua90b\ua90c",
+        "\ua90d\ua90e\ua90f\ua910\ua911\ua912\ua913\ua914\ua915\ua916\ua917\ua918\ua919"
+      ]
+    }
+  ]
+}

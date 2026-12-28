@@ -50,7 +50,7 @@ public final class ProgressHudGameTest implements FabricClientGameTest {
         contract("hotbar.1", "Scholar's", 1030);
         map("hotbar.2", 400);
         sleep(700);
-        check("contract card", card("SCHOLAR'S").contains("BLOCKS 36%") && card("SCHOLAR'S").contains("MINES: A B C"));
+        check("contract card", card("SCHOLAR'S").contains("BLOCKS 36%") && card("SCHOLAR'S").contains("MINES: A B M"));
         check("reward line", card("SCHOLAR'S").contains("20,600 XP"));
         check("map card", card("TREASURE MAP").contains("400"));
         server("item replace entity @a hotbar.3 with paper[custom_name=\"Jeweller's Mining Contract\","
@@ -171,10 +171,11 @@ public final class ProgressHudGameTest implements FabricClientGameTest {
                 ? screen.chosen().name() : "");
     }
 
+    /** The mine icons come from the test's own nexo font, which starts them at A900 rather than where the server does. */
     private void contract(String slot, String kind, int blocks) {
         server("item replace entity @a " + slot + " with paper[custom_name={text:\"" + kind + " Mining Contract\","
                 + "color:\"gold\",italic:false},lore=[\"20,600 XP\",\"\",\"BLOCKS " + blocks * 100 / 2850
-                + "%\",\"■■■■□□□□□□\",\"" + String.format("%,d", blocks) + " 2,850\",\"MINES: \uA8F2 \uA8F3 \uA8F4\"]]");
+                + "%\",\"■■■■□□□□□□\",\"" + String.format("%,d", blocks) + " 2,850\",\"MINES: \uA900 \uA901 \uA90C\"]]");
     }
 
     private void map(String slot, int blocks) {
