@@ -2,7 +2,9 @@ package dev.progresshud;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.StringReader;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -34,7 +36,36 @@ class ProgressTest {
     void findsProgressInLore() {
         assertEquals(1, ProgressLines.find(List.of("+50% QUILL BONUS", "BLOCKS 36%", "||||", "1,030 2,850")));
         assertEquals(1, ProgressLines.findCompact(List.of("Card Pack (1/4)", "27/2,850 BLOCKS")));
-        assertEquals("A B C", ProgressLines.mineLetters("MINES: \uA8F2 \uA8F3 \uA8F4"));
+    }
+
+    /** MineBounds' pack of 2026-12-28 moved every icon up by one, from A8F2 to A8F3. */
+    @Test
+    void mineIconsFollowThePack() {
+        for (char first : new char[]{'\uA8F2', '\uA8F3'}) {
+            var icons = MineIcons.read(new StringReader("{\"providers\":[{\"type\":\"reference\",\"id\":\"nexo:shift\"},"
+                    + sheet("minebounds:ranks/member.png", (char) (first - 6), 1) + ","
+                    + sheet("minebounds:ranks/prison_ranks.png", (char) (first - 0x131), 13) + ","
+                    + sheet("minebounds:ranks/prison_ranks.png", first, 13) + "]}"));
+            assertEquals(52, icons.size());
+            for (char sheet : new char[]{first, (char) (first - 0x131)}) {
+                StringBuilder line = new StringBuilder("\u1d0d\u026a\u0274\u1d07\ua731: ");
+                for (char mine : "ABGM".toCharArray()) {
+                    line.append((char) (sheet + mine - 'A')).append('\uF002');
+                }
+                assertEquals("A B G M", ProgressLines.mineLetters(line.toString(), icons));
+            }
+        }
+        assertEquals("A B", ProgressLines.mineLetters("MINES: A, B", Map.of()));
+        assertEquals("", ProgressLines.mineLetters("MINES: \uA8F2", Map.of()));
+    }
+
+    /** A picture font entry with two rows, or one if the rows are a single character. */
+    private static String sheet(String file, char first, int width) {
+        StringBuilder rows = new StringBuilder();
+        for (int i = 0; i < (width == 1 ? 1 : 26); i++) {
+            rows.append(i > 0 && i % width == 0 ? "\",\"" : "").append((char) (first + i));
+        }
+        return "{\"type\":\"bitmap\",\"file\":\"" + file + "\",\"ascent\":7,\"height\":7,\"chars\":[\"" + rows + "\"]}";
     }
 
     @Test

@@ -182,7 +182,8 @@ public final class ItemScanner {
     }
 
     private static Component readableMines(Component original, String text) {
-        String letters = ProgressLines.mineLetters(text);
+        String letters = ProgressLines.mineLetters(text, MineIcons.letters());
+        // Without known icons, show the server's own rather than guess a letter.
         if (letters.isEmpty()) {
             return original;
         }

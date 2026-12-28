@@ -2,6 +2,7 @@ package dev.progresshud;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -71,15 +72,12 @@ public final class ProgressLines {
         return -1;
     }
 
-    /** The server draws mine icons as 26 consecutive characters: U+A8F2 is A, U+A90B is Z. */
-    private static final char ICON_A = '\uA8F2';
-
     /** The mine letters after "MINES:", spaced out, from either icons or ordinary text. */
-    public static String mineLetters(String line) {
-        String text = normalize(line);
+    public static String mineLetters(String line, Map<Character, Character> icons) {
         StringBuilder letters = new StringBuilder();
-        for (char c : text.substring(text.indexOf(':') + 1).toCharArray()) {
-            char letter = c >= ICON_A && c < ICON_A + 26 ? (char) ('A' + c - ICON_A) : c;
+        for (char c : line.substring(line.indexOf(':') + 1).toCharArray()) {
+            // Icons first: some of their characters have an upper case, which is another icon.
+            char letter = icons.containsKey(c) ? icons.get(c) : normalize(String.valueOf(c)).charAt(0);
             if (letter >= 'A' && letter <= 'Z') {
                 if (!letters.isEmpty()) {
                     letters.append(' ');
