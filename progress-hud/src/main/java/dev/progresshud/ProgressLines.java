@@ -110,6 +110,28 @@ public final class ProgressLines {
         return name.toString();
     }
 
+    private static final Pattern COUNTS =
+            Pattern.compile("([0-9][0-9,]*)\\s*/\\s*([0-9][0-9,]*)[^A-Z0-9(%]*([A-Z]{2,})");
+
+    /**
+     * Works out a line such as "BLOCKS 0.9%" for a one-line "27/2,850 BLOCKS" item, or null if it cannot.
+     * Rounded down, so it never reads 100% before the count is reached.
+     */
+    public static String percentLine(String compactLine) {
+        Matcher m = COUNTS.matcher(normalize(compactLine));
+        if (!m.find()) {
+            return null;
+        }
+        long current = Long.parseLong(m.group(1).replace(",", ""));
+        long target = Long.parseLong(m.group(2).replace(",", ""));
+        if (target <= 0) {
+            return null;
+        }
+        long tenths = Math.min(current, target) * 1000 / target;
+        String percent = tenths % 10 == 0 ? Long.toString(tenths / 10) : tenths / 10 + "." + tenths % 10;
+        return m.group(3) + " " + percent + "%";
+    }
+
     /** Returns the index of the "MINES: ..." line, or -1. */
     public static int findMines(List<String> lines) {
         for (int i = 0; i < lines.size(); i++) {

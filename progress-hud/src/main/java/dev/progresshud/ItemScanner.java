@@ -79,8 +79,13 @@ public final class ItemScanner {
         if (start < 0) {
             return null;
         }
-        ArrayList<Component> card = new ArrayList<Component>(5);
+        ArrayList<Component> card = new ArrayList<Component>(6);
         card.add(ItemScanner.readableTitle(stack.getHoverName()));
+        // One-line contracts have no percentage, so add one where the other contracts show theirs.
+        String percent = length == 1 && kind.equals(CONTRACT) ? ProgressLines.percentLine(text.get(start)) : null;
+        if (percent != null) {
+            card.add(Component.literal(percent).withStyle(ChatFormatting.WHITE));
+        }
         card.addAll(lines.subList(start, start + length));
         int mines = ProgressLines.findMines(text);
         if (mines >= 0) {
