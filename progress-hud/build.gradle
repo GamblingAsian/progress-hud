@@ -10,6 +10,16 @@ base {
     archivesName = 'progress-hud'
 }
 
+// Tests that start the real game client: gradle runClientGameTest
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'progresshud-gametest'
+        enableGameTests = false
+        enableClientGameTests = true
+    }
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
