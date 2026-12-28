@@ -62,9 +62,9 @@ implements ClientModInitializer {
             });
         }
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
-            String map = ProgressLines.readyMap(ChatFormatting.stripFormatting(message.getString()));
-            if (map != null) {
-                this.showAlert(Component.literal(map + " Completed!!!")
+            String name = ProgressLines.completedName(ChatFormatting.stripFormatting(message.getString()));
+            if (name != null) {
+                this.showAlert(Component.literal(name + " Completed!!!")
                         .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
             }
         });

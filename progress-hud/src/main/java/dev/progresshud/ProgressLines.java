@@ -20,9 +20,13 @@ public final class ProgressLines {
     /** Unicode "small capital" letters some servers use, in A-Z order (X has none). */
     private static final String SMALL_CAPS = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ";
 
-    /** The server's chat notice. No colon may come first, so players quoting it in chat are ignored. */
-    private static final Pattern MAP_READY =
-            Pattern.compile("^[^:]*?\\bYOUR ([A-Z ]{0,40}?TREASURE MAP) IS READY\\b");
+    /** The server's chat notices. No colon may come first, so players quoting one in chat are ignored. */
+    private static final Pattern NOTICE = Pattern.compile(
+            "^[^:]*?\\bYOUR\\b(.{0,80}?)\\b(?:(TREASURE MAP) IS READY|(MINING CONTRACT) IS COMPLETE)\\b");
+
+    /** Icons in a message can read as "[...]" or as symbols, neither of which is part of a name. */
+    private static final Pattern BRACKETED = Pattern.compile("\\[[^\\]]*\\]");
+    private static final Pattern NOT_NAME = Pattern.compile("[^A-Z'\u2019 -]+");
 
     private ProgressLines() {
     }
@@ -94,14 +98,18 @@ public final class ProgressLines {
         return m.find() && Double.parseDouble(m.group(1)) >= 100;
     }
 
-    /** The map's name, such as "Standard Treasure Map", if this chat message says it is ready; else null. */
-    public static String readyMap(String message) {
-        Matcher m = MAP_READY.matcher(normalize(message));
+    /**
+     * The name of the map or contract, such as "Scholar's Mining Contract", if this chat message says
+     * it is finished; else null.
+     */
+    public static String completedName(String message) {
+        Matcher m = NOTICE.matcher(BRACKETED.matcher(normalize(message)).replaceAll(" "));
         if (!m.find()) {
             return null;
         }
+        String kind = m.group(2) != null ? m.group(2) : m.group(3);
         StringBuilder name = new StringBuilder();
-        for (String word : m.group(1).strip().split(" +")) {
+        for (String word : (NOT_NAME.matcher(m.group(1)).replaceAll(" ") + " " + kind).strip().split(" +")) {
             if (!name.isEmpty()) {
                 name.append(' ');
             }
