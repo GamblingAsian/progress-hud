@@ -69,6 +69,10 @@ public final class HudRenderer {
                 graphics.text(font, line, left + PADDING, lineY, TEXT, true);
                 lineY += font.lineHeight + 1;
             }
+            if (card.eta() != null) {
+                graphics.text(font, card.eta(), left + PADDING + etaRight(font, card) - font.width(card.eta()),
+                        lineY - font.lineHeight - 1, TEXT, true);
+            }
         }
 
         graphics.pose().popMatrix();
@@ -94,7 +98,16 @@ public final class HudRenderer {
         for (Component line : card.lines()) {
             widest = Math.max(widest, font.width(line));
         }
+        if (card.eta() != null) {
+            widest = Math.max(widest, etaRight(font, card));
+        }
         return widest + PADDING * 2;
+    }
+
+    /** Where the ETA ends: level with the progress block, or further out if it would hit Blocks/Min. */
+    private static int etaRight(Font font, ProgressCard card) {
+        int beside = font.width(card.lines().getLast()) + COLUMN_GAP + font.width(card.eta());
+        return Math.max(font.width(card.lines().get(card.progressLine())), beside);
     }
 
     private static int cardHeight(Font font, ProgressCard card) {

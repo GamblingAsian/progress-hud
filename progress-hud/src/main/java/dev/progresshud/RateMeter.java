@@ -2,6 +2,7 @@ package dev.progresshud;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.Locale;
 import java.util.OptionalLong;
 
 /** Blocks per minute from how fast one item's count rises. No Minecraft imports, so it can be tested. */
@@ -51,6 +52,21 @@ public final class RateMeter {
             return OptionalLong.empty();
         }
         return OptionalLong.of(Math.round((current - first.count()) * 60_000.0 / elapsed));
+    }
+
+    /** Time left at this rate, such as "1h 05m", "7m 30s" or "45s"; "--" if it cannot be worked out. */
+    public static String eta(long remaining, long perMinute) {
+        if (perMinute <= 0 || remaining <= 0) {
+            return "--";
+        }
+        long seconds = (long) Math.ceil(remaining * 60.0 / perMinute);
+        if (seconds >= 3600) {
+            return String.format(Locale.US, "%dh %02dm", seconds / 3600, seconds % 3600 / 60);
+        }
+        if (seconds >= 60) {
+            return String.format(Locale.US, "%dm %02ds", seconds / 60, seconds % 60);
+        }
+        return seconds + "s";
     }
 
     public void reset() {

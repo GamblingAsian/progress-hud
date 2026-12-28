@@ -42,25 +42,30 @@ public final class ItemScanner {
             found.add(item);
         }
         Set<Integer> active = tracker.update(found.stream().map(Found::entry).toList());
-        Component contractRate = ItemScanner.rate(found, active, CONTRACT, contractMeter);
-        Component mapRate = ItemScanner.rate(found, active, MAP, mapMeter);
+        Rate contractRate = ItemScanner.rate(found, active, CONTRACT, contractMeter);
+        Rate mapRate = ItemScanner.rate(found, active, MAP, mapMeter);
         return found.stream().sorted(Comparator.comparing((Found f) -> !f.entry().kind().equals(CONTRACT))).map(f -> {
             boolean isActive = active.contains(f.entry().slot());
-            Component rate = f.entry().kind().equals(CONTRACT) ? contractRate : mapRate;
+            Rate rate = f.entry().kind().equals(CONTRACT) ? contractRate : mapRate;
             return ItemScanner.card(f, isActive, isActive ? rate : null);
         }).toList();
     }
 
-    private static Component rate(List<Found> found, Set<Integer> active, String kind, RateMeter meter) {
+    private static Rate rate(List<Found> found, Set<Integer> active, String kind, RateMeter meter) {
         for (Found f : found) {
             ActiveTracker.Entry entry = f.entry();
             if (!entry.kind().equals(kind) || !active.contains(entry.slot())) continue;
             OptionalLong rate = meter.update(entry.signature(), entry.current(), System.nanoTime() / 1000000L);
             String value = rate.isPresent() ? String.format(Locale.US, "%,d", rate.getAsLong()) : "--";
-            return Component.literal((String)"Blocks/Min: ").withStyle(ChatFormatting.GRAY).append((Component)Component.literal((String)value).withStyle(new ChatFormatting[]{ChatFormatting.WHITE, ChatFormatting.BOLD}));
+            String left = rate.isPresent() ? RateMeter.eta(entry.target() - entry.current(), rate.getAsLong()) : "--";
+            return new Rate(ItemScanner.labelled("Blocks/Min: ", value), ItemScanner.labelled("ETA: ", left));
         }
         meter.reset();
         return null;
+    }
+
+    private static Component labelled(String label, String value) {
+        return Component.literal((String)label).withStyle(ChatFormatting.GRAY).append((Component)Component.literal((String)value).withStyle(new ChatFormatting[]{ChatFormatting.WHITE, ChatFormatting.BOLD}));
     }
 
     private static Found extract(int slot, String kind, String name, ItemStack stack) {
@@ -94,10 +99,11 @@ public final class ItemScanner {
         if (kind.equals(CONTRACT)) {
             card.addAll(ItemScanner.rewards(lines, text, start));
         }
+        int progressLine = (percent != null ? 1 : 0) + length;
         long[] counts = ActiveTracker.counts(text.get(start + length - 1));
         String objective = ProgressLines.normalize(text.get(start)).replaceAll("[^A-Z]", "");
         String signature = name + "|" + objective + "|" + counts[1];
-        return new Found(new ActiveTracker.Entry(slot, kind, signature, counts[0], counts[1]), card);
+        return new Found(new ActiveTracker.Entry(slot, kind, signature, counts[0], counts[1]), card, progressLine);
     }
 
     /** XP, gem and shard amounts listed above the progress block. Bonus lines start with + and are left out. */
@@ -153,22 +159,26 @@ public final class ItemScanner {
         return Component.literal((String)"MINES: ").withStyle(ChatFormatting.GRAY).append((Component)Component.literal((String)letters).withStyle(new ChatFormatting[]{ChatFormatting.WHITE, ChatFormatting.BOLD}));
     }
 
-    private static ProgressCard card(Found found, boolean active, Component rate) {
+    private static ProgressCard card(Found found, boolean active, Rate rate) {
         ArrayList<Component> lines = new ArrayList<Component>(found.lines());
         if (active) {
             lines.set(0, (Component)Component.empty().append((Component)lines.getFirst()).append((Component)Component.literal((String)"  Active").withStyle(style -> style.withColor(ChatFormatting.GREEN).withBold(Boolean.valueOf(true)).withItalic(Boolean.valueOf(false)))));
         }
         if (rate != null) {
-            lines.add(rate);
+            lines.add(rate.line());
         }
-        return new ProgressCard(List.copyOf(lines), found.entry().kind().equals(MAP));
+        return new ProgressCard(List.copyOf(lines), found.entry().kind().equals(MAP),
+                rate == null ? null : rate.eta(), found.progressLine());
     }
 
     private static String plain(Component component) {
         return ChatFormatting.stripFormatting((String)component.getString());
     }
 
-    private record Found(ActiveTracker.Entry entry, List<Component> lines) {
+    private record Found(ActiveTracker.Entry entry, List<Component> lines, int progressLine) {
+    }
+
+    private record Rate(Component line, Component eta) {
     }
 }
 
