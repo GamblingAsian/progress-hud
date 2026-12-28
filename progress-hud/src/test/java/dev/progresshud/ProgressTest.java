@@ -66,6 +66,51 @@ class ProgressTest {
     }
 
     @Test
+    void finderRanksMinesByShare() {
+        BlockFinder finder = BlockFinder.load();
+        assertEquals(42, finder.search("").size());
+        // The only Common block of mine I. Everywhere else it shares that with a second one.
+        List<BlockFinder.Result> blackstone = finder.minesWith(finder.search("blackstone").getFirst());
+        assertEquals("I · Island of Isolation", blackstone.getFirst().mine());
+        assertEquals("70%", blackstone.getFirst().percent());
+        assertEquals("Rank I · Prestige 1+", blackstone.getFirst().access());
+        assertEquals(2, blackstone.get(1).place());
+        assertEquals(2, blackstone.getLast().place());
+        assertEquals("35%", blackstone.getLast().percent());
+
+        List<BlockFinder.Result> quartz = finder.minesWith(finder.search("quartz block").getFirst());
+        assertEquals("Rare", quartz.getFirst().rarity());
+        assertEquals("2.25%", quartz.getFirst().percent());
+        assertEquals("0.5%", quartz.getLast().percent());
+
+        for (BlockFinder.Block block : finder.search("")) {
+            List<BlockFinder.Result> mines = finder.minesWith(block);
+            assertFalse(mines.isEmpty(), block.name());
+            for (int i = 1; i < mines.size(); i++) {
+                assertTrue(mines.get(i - 1).share() >= mines.get(i).share(), block.name());
+            }
+        }
+    }
+
+    @Test
+    void finderSearch() {
+        BlockFinder finder = BlockFinder.load();
+        assertEquals("Stone", finder.search("stone").getFirst().name());
+        assertEquals("Block of Iron", finder.search(" Iron BLOCK ").getFirst().name());
+        assertTrue(finder.search("dirt").isEmpty());
+        assertTrue(finder.search("[(").isEmpty());
+    }
+
+    @Test
+    void finderReadsElderMaps() {
+        BlockFinder finder = BlockFinder.load();
+        assertEquals("Mossy Cobblestone", finder.blockOnMap("Elder Treasure Map", List.of("ᴍᴏꜱꜱʏ ᴄᴏʙʙʟᴇꜱᴛᴏɴᴇ 12%", "||||", "10 7,750")));
+        assertEquals("", finder.blockOnMap("Elder Treasure Map", List.of("Stone or Tuff")));
+        assertEquals("", finder.blockOnMap("Elder Treasure Map", List.of("BLOCKS 12%")));
+        assertEquals("", finder.blockOnMap("Deadlands Treasure Map", List.of("Deepslate Mace (1/3)")));
+    }
+
+    @Test
     void versions() {
         assertTrue(Updater.newer("1.0.10", "1.0.9"));
         assertFalse(Updater.newer("1.0.25", "1.0.25"));

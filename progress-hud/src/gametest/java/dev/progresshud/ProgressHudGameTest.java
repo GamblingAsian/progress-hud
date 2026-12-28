@@ -6,6 +6,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -15,7 +16,12 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Items;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,6 +40,7 @@ public final class ProgressHudGameTest implements FabricClientGameTest {
             created.getConnection().waitForChunksRender();
             server("time set day");
             progress();
+            finder();
         }
         context.waitTicks(5);
         check("cards cleared after disconnect", cards().isEmpty());
@@ -98,6 +105,70 @@ public final class ProgressHudGameTest implements FabricClientGameTest {
         check("H hides the HUD", !json("progress-hud.json").get("enabled").getAsBoolean());
         key(InputConstants.KEY_H);
         check("H shows it again", json("progress-hud.json").get("enabled").getAsBoolean());
+    }
+
+    private void finder() {
+        List<String> sameKey = context.computeOnClient(client -> Arrays.stream(client.options.keyMappings)
+                .filter(key -> key.getDefaultKey().getValue() == InputConstants.KEY_M && !key.getName().startsWith("key.debug."))
+                .map(KeyMapping::getName).toList());
+        check("M is free: " + sameKey, sameKey.equals(List.of("key.progresshud.finder")));
+        check("every block has an icon or is the server's own", context.computeOnClient(client -> BlockFinderScreen.finder().search("")
+                .stream().filter(block -> !block.item().isEmpty()).allMatch(block -> BuiltInRegistries.ITEM
+                        .getOptional(Identifier.tryParse(block.item())).filter(item -> item != Items.AIR).isPresent())));
+
+        key(InputConstants.KEY_M);
+        context.waitForScreen(BlockFinderScreen.class);
+        check("nothing chosen at first", chosen().isEmpty());
+        context.takeScreenshot("finder-empty");
+        context.getInput().typeChars("blackst");
+        context.waitTicks(3);
+        check("typing chooses the first match, got " + chosen(), chosen().equals("Blackstone"));
+        context.takeScreenshot("finder");
+        // The second row of the list. The panel is 420 wide at most.
+        double[] row = context.computeOnClient(client -> {
+            double scale = client.getWindow().getGuiScale();
+            int width = client.getWindow().getGuiScaledWidth();
+            int height = client.getWindow().getGuiScaledHeight();
+            return new double[]{((width - Math.min(width - 12, 420)) / 2 + 30) * scale, (Math.max(6, (height - 300) / 2) + 28 + 27) * scale};
+        });
+        context.getInput().setCursorPos(row[0], row[1]);
+        context.waitTick();
+        context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitTicks(3);
+        check("clicking chooses a block, got " + chosen(), chosen().equals("Gilded Blackstone"));
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        context.waitForScreen(null);
+
+        server("item replace entity @a hotbar.5 with filled_map[custom_name=\"Elder Treasure Map\","
+                + "lore=[\"ᴅɪᴀᴍᴏɴᴅ ᴏʀᴇ 4%\",\"■□□□□□□□□□\",\"40 1,000\"]]");
+        sleep(700);
+        key(InputConstants.KEY_M);
+        context.waitForScreen(BlockFinderScreen.class);
+        check("opens on the Elder map's block, got " + chosen(), chosen().equals("Diamond Ore"));
+        context.waitTicks(3);
+        context.takeScreenshot("finder-many-mines");
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        context.waitForScreen(null);
+
+        context.runOnClient(client -> {
+            client.options.guiScale().set(4);
+            client.resizeGui();
+        });
+        context.getInput().pressKey(InputConstants.KEY_T);
+        context.waitForScreen(ChatScreen.class);
+        context.getInput().typeChars("/findblock cobalt");
+        context.getInput().pressKey(InputConstants.KEY_RETURN);
+        context.waitForScreen(BlockFinderScreen.class);
+        check("/findblock opens the block, got " + chosen(), chosen().equals("Cobalt"));
+        context.waitTicks(3);
+        context.takeScreenshot("finder-command-big-gui");
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        context.waitForScreen(null);
+    }
+
+    private String chosen() {
+        return context.computeOnClient(client -> client.gui.screen() instanceof BlockFinderScreen screen && screen.chosen() != null
+                ? screen.chosen().name() : "");
     }
 
     private void contract(String slot, String kind, int blocks) {
