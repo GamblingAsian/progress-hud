@@ -1,7 +1,7 @@
 # Progress HUD (Fabric, Minecraft 26.4.1)
 
 Client-side HUD showing Mining Contract and Treasure Map progress from your inventory,
-with Blocks/Min, an ETA, and a message on screen when one is completed.
+with Blocks/Min, an ETA, a reminder of what is ready to claim, and a message and sound when one is completed.
 
 ## Install
 Put the jar from the [latest release](https://github.com/GamblingAsian/progress-hud/releases/latest)
@@ -11,11 +11,11 @@ The mod checks for a new version at launch and installs it when the game closes.
 
 ## Controls
 - `H`: show or hide the HUD
-- `J`: edit mode (drag to move, scroll to resize, Esc to save)
+- `J`: edit mode (drag to move, scroll to resize, Esc to save), with a button for the settings
 - `/updatetreasure`: check for an update now
 
 ## Config (edit while the game is closed)
-- `config/progress-hud.json`: `enabled`, `x`, `y`, `scale`, `backgroundOpacity` (0 to 1)
+- `config/progress-hud.json`: everything on the settings screen, plus position and size
 - `config/progress-hud-update.json`: `autoUpdate`; `token` is only needed if the repo is private
 
 ## Build

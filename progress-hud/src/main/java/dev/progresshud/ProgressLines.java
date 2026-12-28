@@ -132,6 +132,18 @@ public final class ProgressLines {
         return m.group(3) + " " + percent + "%";
     }
 
+    private static final Pattern CLAIM = Pattern.compile("\\bRIGHT.?CLICK\\b.{0,10}\\bTO CLAIM\\b");
+
+    /** True if the lore has the "Right-click to claim" line of a finished map or contract. */
+    public static boolean saysClaim(List<String> lines) {
+        return lines.stream().anyMatch(line -> CLAIM.matcher(normalize(line)).find());
+    }
+
+    /** Such as "2 maps ready to claim". */
+    public static String claimLine(int count, String thing) {
+        return count + " " + thing + (count == 1 ? "" : "s") + " ready to claim";
+    }
+
     /** Returns the index of the "MINES: ..." line, or -1. */
     public static int findMines(List<String> lines) {
         for (int i = 0; i < lines.size(); i++) {

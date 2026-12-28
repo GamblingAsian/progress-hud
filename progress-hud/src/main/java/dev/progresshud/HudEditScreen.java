@@ -1,6 +1,7 @@
 package dev.progresshud;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -21,11 +22,20 @@ public class HudEditScreen extends Screen {
     /** The exact position during a drag. Whole pixels alone would lose slow movements. */
     private double dragX;
     private double dragY;
+    /** False while the mouse button was pressed on something else, such as the settings button. */
+    private boolean moving;
 
     public HudEditScreen(HudConfig config) {
         super(Component.translatable("screen.progresshud.edit"));
         this.config = config;
         this.drawn = new int[]{config.x, config.y};
+    }
+
+    @Override
+    protected void init() {
+        this.addRenderableWidget(Button.builder(Component.translatable("screen.progresshud.settings"),
+                button -> this.minecraft.gui.setScreen(new HudSettingsScreen(this, this.config)))
+                .bounds(this.width / 2 - 75, this.height / 2 + 14, 150, 20).build());
     }
 
     @Override
@@ -43,6 +53,10 @@ public class HudEditScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (super.mouseClicked(event, doubleClick)) {
+            return true;
+        }
+        this.moving = true;
         // Returning true makes this screen receive the drag events that follow.
         this.setDragging(true);
         this.dragX = this.drawn[0];
@@ -52,6 +66,9 @@ public class HudEditScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+        if (!this.moving) {
+            return false;
+        }
         this.dragX += deltaX;
         this.dragY += deltaY;
         this.config.x = Math.clamp(Math.round(this.dragX), 0, this.width - 10);
@@ -62,6 +79,7 @@ public class HudEditScreen extends Screen {
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         this.setDragging(false);
+        this.moving = false;
         return true;
     }
 

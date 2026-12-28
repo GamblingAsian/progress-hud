@@ -38,6 +38,14 @@ class ProgressTest {
     }
 
     @Test
+    void readyToClaim() {
+        assertTrue(ProgressLines.saysClaim(List.of("Card Pack (1/4)", "\u2192 \u0280\u026a\u0262\u029c\u1d1b-\u1d04\u029f\u026a\u1d04\u1d0b \u1d1b\u1d0f \u1d04\u029f\u1d00\u026a\u1d0d")));
+        assertFalse(ProgressLines.saysClaim(List.of("unlock this treasure map and claim your rewards!", "RIGHT CLICK FOR PROGRESS")));
+        assertEquals("1 map ready to claim", ProgressLines.claimLine(1, "map"));
+        assertEquals("2 maps ready to claim", ProgressLines.claimLine(2, "map"));
+    }
+
+    @Test
     void rateAndEta() {
         RateMeter meter = new RateMeter();
         meter.update("a", 0, 0);

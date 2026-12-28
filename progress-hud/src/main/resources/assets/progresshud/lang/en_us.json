@@ -2,5 +2,14 @@
   "key.category.progresshud.main": "Progress HUD",
   "key.progresshud.toggle": "Toggle HUD",
   "key.progresshud.edit": "Move / resize HUD",
-  "screen.progresshud.edit": "Drag to move, scroll to resize, Esc to save"
+  "screen.progresshud.edit": "Drag to move, scroll to resize, Esc to save",
+  "screen.progresshud.settings": "Progress HUD Settings",
+  "option.progresshud.message": "Message Length",
+  "option.progresshud.background": "Background",
+  "option.progresshud.volume": "Completed Sound",
+  "option.progresshud.test": "Test Sound",
+  "option.progresshud.mines": "Mines",
+  "option.progresshud.rewards": "Rewards",
+  "option.progresshud.rate": "Blocks/Min and ETA",
+  "option.progresshud.claims": "Ready to Claim"
 }
