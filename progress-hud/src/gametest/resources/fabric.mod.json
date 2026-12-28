@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "progresshud-gametest",
+  "version": "1.0.0",
+  "name": "Progress HUD game tests",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": ["dev.progresshud.ProgressHudGameTest"]
+  },
+  "depends": { "progresshud": "*" }
+}
