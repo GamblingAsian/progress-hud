@@ -47,7 +47,7 @@ jobs:
               rm fabric.mod.json
               mv $MODS/$name-*.jar $MODS/$name-0.9.0.jar
             fi
-          done < mods.txt
+          done < <(tr -d "\r" < mods.txt)
           rm -f $MODS/*-sources.jar
           ls -l $MODS
       - name: Install a virtual screen
@@ -55,14 +55,14 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y xvfb mesa-vulkan-drivers
       - name: Start with the old releases
         run: |
-          $([ "$RUNNER_OS" = Linux ] && echo xvfb-run --auto-servernum) ./gradlew play --console=plain
+          $([ "$RUNNER_OS" = Linux ] && echo xvfb-run --auto-servernum) bash ./gradlew play --console=plain
       - name: Mods folder after closing
         if: ${{ !cancelled() }}
         run: sleep 15; ls -l $MODS; cp run/production/logs/latest.log first.log
       - name: Start again
         if: ${{ !cancelled() }}
         run: |
-          $([ "$RUNNER_OS" = Linux ] && echo xvfb-run --auto-servernum) ./gradlew play --console=plain
+          $([ "$RUNNER_OS" = Linux ] && echo xvfb-run --auto-servernum) bash ./gradlew play --console=plain
       - name: Every mod is one working jar of the newest version
         if: ${{ !cancelled() }}
         run: |
@@ -80,5 +80,5 @@ jobs:
             verdict=ok
             [ "$have" = "$want" ] && [ "$running" = "$want" ] && [ "$before" != "$want" ] || { bad=1; verdict=BAD; }
             echo "RESULT $verdict $name: first start ran $before, newest $want, in folder $have ($count), second start ran $running"
-          done < mods.txt
+          done < <(tr -d "\r" < mods.txt)
           exit $bad
