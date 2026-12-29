@@ -1,0 +1,84 @@
+name: updater-test
+
+on:
+  push:
+    branches: ['claude/**']
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        # How many releases behind the player is, or the oldest release if there are fewer.
+        behind: [1, 2]
+    defaults:
+      run:
+        shell: bash
+        working-directory: updater-test
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MODS: run/production/mods
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install the old releases
+        run: |
+          mkdir -p $MODS
+          while read -r repo name id; do
+            tags=$(gh api "repos/GamblingAsian/$repo/releases?per_page=5" --jq '.[].tag_name' < /dev/null | tr -d '\r')
+            echo "$tags" | head -1 | sed 's/^v//' > "$id.latest"
+            tag=$(echo "$tags" | head -$((${{ matrix.behind }} + 1)) | tail -1)
+            gh release download "$tag" --repo "GamblingAsian/$repo" --pattern "$name-*.jar" --dir $MODS < /dev/null
+            if [ "$(echo "$tags" | wc -l)" = 1 ]; then
+              # Only one release exists, so mark a copy of it as an older version.
+              jar xf $MODS/$name-*.jar fabric.mod.json
+              sed -i -E 's/("version": *")[^"]+/\10.9.0/' fabric.mod.json
+              jar uf $MODS/$name-*.jar fabric.mod.json
+              rm fabric.mod.json
+              mv $MODS/$name-*.jar $MODS/$name-0.9.0.jar
+            fi
+          done < mods.txt
+          rm -f $MODS/*-sources.jar
+          ls -l $MODS
+      - name: Install a virtual screen
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb mesa-vulkan-drivers
+      - name: Start with the old releases
+        run: |
+          $([ "$RUNNER_OS" = Linux ] && echo xvfb-run --auto-servernum) ./gradlew play --console=plain
+      - name: Mods folder after closing
+        if: ${{ !cancelled() }}
+        run: sleep 15; ls -l $MODS; cp run/production/logs/latest.log first.log
+      - name: Start again
+        if: ${{ !cancelled() }}
+        run: |
+          $([ "$RUNNER_OS" = Linux ] && echo xvfb-run --auto-servernum) ./gradlew play --console=plain
+      - name: Every mod is one working jar of the newest version
+        if: ${{ !cancelled() }}
+        run: |
+          set +e
+          sleep 15; ls -l $MODS
+          echo "=== first start"; grep -iE "\[test\]|updat|install|older" first.log
+          echo "=== second start"; grep -iE "\[test\]|updat|install|older|latest version" run/production/logs/latest.log
+          bad=0
+          while read -r repo name id; do
+            want=$(cat $id.latest)
+            count=$(ls $MODS/$name-*.jar | wc -l)
+            have=$(for jar in $MODS/$name-*.jar; do jar xf "$jar" fabric.mod.json && jq -r .version fabric.mod.json | tr -d '\r'; done | xargs)
+            before=$(grep -oE "RUNNING $id [0-9.]+" first.log | cut -d' ' -f3)
+            running=$(grep -oE "RUNNING $id [0-9.]+" run/production/logs/latest.log | cut -d' ' -f3)
+            verdict=ok
+            [ "$have" = "$want" ] && [ "$running" = "$want" ] && [ "$before" != "$want" ] || { bad=1; verdict=BAD; }
+            echo "RESULT $verdict $name: first start ran $before, newest $want, in folder $have ($count), second start ran $running"
+          done < mods.txt
+          exit $bad

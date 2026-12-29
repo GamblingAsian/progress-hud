@@ -1,0 +1,6 @@
+Minecraft-Charge-Tracker charge-tracker chargetracker
+mining-xp-hud mining-xp-hud miningxphud
+progress-hud progress-hud progresshud
+elder-mine-timer elder-mine-timer elderminetimer
+echo-mine-waypoint echo-mine-waypoint echowaypoint
+minebounds-map minebounds-map mineboundsmap

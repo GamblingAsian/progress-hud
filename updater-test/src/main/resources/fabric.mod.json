@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "zzz_updatertest",
+  "version": "1.0.0",
+  "name": "Updater test",
+  "environment": "client",
+  "entrypoints": { "client": ["updatertest.UpdaterTest"] }
+}
