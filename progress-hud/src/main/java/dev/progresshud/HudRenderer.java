@@ -29,6 +29,11 @@ public final class HudRenderer {
     private static int lastMaxHeight;
     private static Layout lastLayout;
 
+    /** The {width, height} of what was drawn last, in unscaled pixels. */
+    static int[] lastSize() {
+        return lastLayout == null ? new int[]{0, 0} : new int[]{lastLayout.width(), lastLayout.height()};
+    }
+
     private static Layout cachedLayout(Font font, List<ProgressCard> cards, int maxHeight) {
         if (cards != lastCards || maxHeight != lastMaxHeight) {
             lastLayout = layout(font, cards, maxHeight);

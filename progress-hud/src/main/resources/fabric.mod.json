@@ -6,7 +6,8 @@
   "description": "Compact HUD for Mining Contract and Treasure Map progress.",
   "environment": "client",
   "entrypoints": {
-    "client": ["dev.progresshud.ProgressHudClient"]
+    "client": ["dev.progresshud.ProgressHudClient"],
+    "gamblingasian:menu": ["dev.progresshud.MenuEntry"]
   },
   "depends": {
     "fabricloader": ">=0.20.1",

@@ -67,6 +67,18 @@ public final class Updater {
         return new Settings();
     }
 
+    /** Changes the setting and keeps the rest of the file. */
+    static void setAutoUpdate(boolean on) {
+        Settings settings = settings();
+        settings.autoUpdate = on;
+        Path file = FabricLoader.getInstance().getConfigDir().resolve("progress-hud-update.json");
+        try {
+            Files.writeString(file, GSON.toJson(settings), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            System.err.println("[progresshud] Could not save " + file + ": " + e.getMessage());
+        }
+    }
+
     /**
      * Checks in the background and downloads a newer version if there is one.
      * The listener gets a message and whether it reports a finished download; it runs off the game thread.

@@ -31,6 +31,11 @@ public class HudEditScreen extends Screen {
         this.drawn = new int[]{config.x, config.y};
     }
 
+    /** The player's cards, or an example when there are none. */
+    static List<ProgressCard> cardsToShow() {
+        return ProgressHudClient.cards().isEmpty() ? SAMPLE : ProgressHudClient.cards();
+    }
+
     @Override
     protected void init() {
         this.addRenderableWidget(Button.builder(Component.translatable("screen.progresshud.settings"),
@@ -41,8 +46,7 @@ public class HudEditScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
         super.extractRenderState(graphics);
-        List<ProgressCard> cards = ProgressHudClient.cards();
-        this.drawn = HudRenderer.draw(graphics, this.font, cards.isEmpty() ? SAMPLE : cards, this.config);
+        this.drawn = HudRenderer.draw(graphics, this.font, cardsToShow(), this.config);
         graphics.centeredText(this.font, this.title, this.width / 2, this.height / 2, 0xFFFFFFFF);
     }
 
