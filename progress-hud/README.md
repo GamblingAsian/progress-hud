@@ -16,6 +16,8 @@ The mod checks for a new version at launch and installs it when the game closes.
   If you carry an Elder Treasure Map, it opens on the block that the map asks for
 - `/updatetreasure`: check for an update now
 
+All settings are also in the [MineBounds Mod Menu](https://github.com/GamblingAsian/minebounds-mod-menu) (F8), if you have that mod.
+
 ## Config (edit while the game is closed)
 - `config/progress-hud.json`: everything on the settings screen, plus position and size
 - `config/progress-hud-update.json`: `autoUpdate`; `token` is only needed if the repo is private

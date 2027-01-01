@@ -12,9 +12,10 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     defaults:
       run:
+        shell: bash
         working-directory: progress-hud
     steps:
       - uses: actions/checkout@v4
@@ -36,12 +37,19 @@ jobs:
           name: progress-hud-jar
           path: progress-hud/build/libs/*.jar
 
-      # Plays in the real game on a virtual screen. Nothing is released unless this passes.
-      - name: Install a virtual screen and software graphics drivers
-        run: sudo apt-get update && sudo apt-get install -y xvfb mesa-vulkan-drivers
+      # Plays in the real game. Nothing is released unless this passes.
+      # The virtual machine has no graphics card. Java loads these drivers from its own folder.
+      - name: Install software graphics drivers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download 26.3.3 --repo pal1000/mesa-dist-win --pattern 'mesa3d-26.3.3-release-msvc.7z' --dir mesa
+          7z x mesa/*.7z -omesa > /dev/null
+          cp mesa/x64/*.dll "$JAVA_HOME/bin/"
+          echo "GALLIUM_DRIVER=llvmpipe" >> "$GITHUB_ENV"
 
       - name: Test the mod in the game
-        run: xvfb-run --auto-servernum gradle runClientGameTest --stacktrace
+        run: gradle runClientGameTest --stacktrace
 
       - name: Upload screenshots and logs
         uses: actions/upload-artifact@v4

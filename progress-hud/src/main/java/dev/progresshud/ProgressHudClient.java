@@ -32,13 +32,13 @@ implements ClientModInitializer {
     private static final String MOD_ID = "progresshud";
     private static final int SCAN_INTERVAL_TICKS = 5;
     private static List<ProgressCard> cards = List.of();
+    static HudConfig config;
     private final List<Alert> alerts = new ArrayList<>();
     private final ActiveTracker tracker = new ActiveTracker();
     private final RateMeter contractMeter = new RateMeter();
     private final RateMeter mapMeter = new RateMeter();
     private final Updater updater = new Updater();
     private volatile String updateNotice;
-    private HudConfig config;
     private KeyMapping toggleKey;
     private KeyMapping editKey;
     private KeyMapping finderKey;
@@ -51,7 +51,7 @@ implements ClientModInitializer {
     }
 
     public void onInitializeClient() {
-        this.config = HudConfig.load();
+        config = HudConfig.load();
         KeyMapping.Category category = KeyMapping.Category.register((Identifier)ProgressHudClient.id("main"));
         this.toggleKey = KeyMappingHelper.registerKeyMapping((KeyMapping)new KeyMapping("key.progresshud.toggle", InputConstants.Type.KEYBOARD, 11, category));
         this.editKey = KeyMappingHelper.registerKeyMapping((KeyMapping)new KeyMapping("key.progresshud.edit", InputConstants.Type.KEYBOARD, 13, category));
@@ -82,8 +82,8 @@ implements ClientModInitializer {
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             String name = ProgressLines.completedName(ChatFormatting.stripFormatting(message.getString()));
             if (name != null && this.showAlert(Component.literal(name + " Completed!!!")
-                        .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)) && this.config.enabled) {
-                ProgressHudClient.playCompleted(this.config);
+                        .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)) && config.enabled) {
+                ProgressHudClient.playCompleted(config);
             }
         });
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
@@ -98,12 +98,12 @@ implements ClientModInitializer {
             this.showAlert(Component.literal(notice).withStyle(ChatFormatting.GREEN));
         }
         while (this.toggleKey.consumeClick()) {
-            this.config.enabled = !this.config.enabled;
-            this.config.save();
+            config.enabled = !config.enabled;
+            config.save();
         }
         while (this.editKey.consumeClick()) {
             if (client.player == null || client.gui.screen() != null) continue;
-            client.gui.setScreen((Screen)new HudEditScreen(this.config));
+            client.gui.setScreen((Screen)new HudEditScreen(config));
         }
         while (this.finderKey.consumeClick()) {
             if (client.player == null || client.gui.screen() != null) continue;
@@ -121,7 +121,7 @@ implements ClientModInitializer {
             this.mapMeter.reset();
             this.alerts.clear();
         } else if (++this.ticks % SCAN_INTERVAL_TICKS == 0) {
-            cards = ItemScanner.scan((Player)client.player, this.tracker, this.contractMeter, this.mapMeter, this.config);
+            cards = ItemScanner.scan((Player)client.player, this.tracker, this.contractMeter, this.mapMeter, config);
         }
     }
 
@@ -142,12 +142,12 @@ implements ClientModInitializer {
 
     private void extractHud(GuiGraphicsExtractor graphics) {
         Minecraft client = Minecraft.getInstance();
-        if (!this.config.enabled || client.debugEntries.isOverlayVisible() || client.gui.screen() instanceof HudEditScreen
+        if (!config.enabled || client.debugEntries.isOverlayVisible() || client.gui.screen() instanceof HudEditScreen
                 || client.gui.screen() instanceof BlockFinderScreen) {
             return;
         }
-        if (!cards.isEmpty()) {
-            HudRenderer.draw(graphics, client.font, cards, this.config);
+        if (!cards.isEmpty() && !MenuHook.moving()) {
+            HudRenderer.draw(graphics, client.font, cards, config);
         }
         long now = System.nanoTime() / 1_000_000L;
         this.alerts.removeIf(alert -> now >= alert.until());
@@ -168,7 +168,7 @@ implements ClientModInitializer {
         long now = System.nanoTime() / 1_000_000L;
         this.alerts.removeIf(alert -> now >= alert.until());
         boolean repeated = this.alerts.removeIf(alert -> alert.text().getString().equals(text.getString()));
-        this.alerts.add(new Alert(text, now + this.config.messageSeconds * 1000L));
+        this.alerts.add(new Alert(text, now + config.messageSeconds * 1000L));
         return !repeated;
     }
 
